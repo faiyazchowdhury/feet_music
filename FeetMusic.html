@@ -146,7 +146,8 @@
             display: grid;
             /* --total-ticks is set from JS based on numMeasures. */
             grid-template-columns: 120px repeat(var(--total-ticks, 16), minmax(36px, 1fr));
-            grid-template-rows: 38px 32px 50px 50px;
+            /* 6 rows: counts, annotations, lead-L, lead-R, follow-L, follow-R */
+            grid-template-rows: 38px 32px 50px 50px 50px 50px;
             min-width: calc(120px + var(--total-ticks, 16) * 36px);
         }
 
@@ -253,14 +254,70 @@
 
         .track-label.starts-with-weight .start-tag { display: inline-block; }
 
-        .track-label.starts-with-weight.track-left {
+        /* Stripe and tint colored by side; left tracks blue, right tracks red. */
+        .track-label.starts-with-weight.track-lead-left,
+        .track-label.starts-with-weight.track-follow-left {
             background: linear-gradient(90deg, rgba(59, 130, 246, 0.35), #222 75%);
             box-shadow: inset 4px 0 0 var(--left-foot);
         }
 
-        .track-label.starts-with-weight.track-right {
+        .track-label.starts-with-weight.track-lead-right,
+        .track-label.starts-with-weight.track-follow-right {
             background: linear-gradient(90deg, rgba(239, 68, 68, 0.35), #222 75%);
             box-shadow: inset 4px 0 0 var(--right-foot);
+        }
+
+        /* Two-line foot label: small uppercase role over bold side. */
+        .track-label .foot-name {
+            display: flex;
+            flex-direction: column;
+            line-height: 1.1;
+            gap: 1px;
+        }
+        .track-label .foot-role {
+            font-size: 9px;
+            text-transform: uppercase;
+            letter-spacing: 0.7px;
+            color: #888;
+            font-weight: 600;
+        }
+        .track-label .foot-side {
+            font-size: 14px;
+            font-weight: 700;
+        }
+
+        /* Visual divider between the Lead group and the Follow group. */
+        .cell.role-divider-bottom,
+        .track-label.role-divider-bottom {
+            border-bottom: 3px solid var(--measure-line);
+        }
+
+        /* Hide-role view toggles. Collapse the matching rows to zero height
+           and remove the lead/follow elements entirely from layout.
+           These don't change cellState — the data is preserved while hidden. */
+        .timeline-grid.hide-lead {
+            grid-template-rows: 38px 32px 0 0 50px 50px;
+        }
+        .timeline-grid.hide-lead .track-lead-left,
+        .timeline-grid.hide-lead .track-lead-right,
+        .timeline-grid.hide-lead [data-track="lead-left"],
+        .timeline-grid.hide-lead [data-track="lead-right"] {
+            display: none;
+        }
+
+        .timeline-grid.hide-follow {
+            grid-template-rows: 38px 32px 50px 50px 0 0;
+        }
+        .timeline-grid.hide-follow .track-follow-left,
+        .timeline-grid.hide-follow .track-follow-right,
+        .timeline-grid.hide-follow [data-track="follow-left"],
+        .timeline-grid.hide-follow [data-track="follow-right"] {
+            display: none;
+        }
+        /* When the Follow group is hidden, the divider under the lead-right
+           row no longer separates two groups — soften it to a normal border. */
+        .timeline-grid.hide-follow .role-divider-bottom {
+            border-bottom: 1px solid var(--grid-line);
         }
 
         .cell {
@@ -352,8 +409,17 @@
                 /* Fit page width; ignore screen min-width and min cell width. */
                 min-width: 0 !important;
                 width: 100% !important;
-                grid-template-columns: 70px repeat(var(--total-ticks, 16), 1fr) !important;
-                grid-template-rows: 30px 26px 36px 36px !important;
+                grid-template-columns: 80px repeat(var(--total-ticks, 16), 1fr) !important;
+                grid-template-rows: 30px 26px 34px 34px 34px 34px !important;
+            }
+            .timeline-grid.hide-lead {
+                grid-template-rows: 30px 26px 0 0 34px 34px !important;
+            }
+            .timeline-grid.hide-follow {
+                grid-template-rows: 30px 26px 34px 34px 0 0 !important;
+            }
+            .timeline-grid.hide-follow .role-divider-bottom {
+                border-bottom: 1px solid #888 !important;
             }
             .header-cell, .track-label, .annotation-label {
                 background: #f0f0f0 !important;
@@ -366,14 +432,17 @@
             }
             .cell.weight-left  { background-color: var(--left-foot)  !important; }
             .cell.weight-right { background-color: var(--right-foot) !important; }
-            .track-label.starts-with-weight.track-left {
+            .track-label.starts-with-weight.track-lead-left,
+            .track-label.starts-with-weight.track-follow-left {
                 background: #dbeafe !important;
                 box-shadow: inset 4px 0 0 var(--left-foot) !important;
             }
-            .track-label.starts-with-weight.track-right {
+            .track-label.starts-with-weight.track-lead-right,
+            .track-label.starts-with-weight.track-follow-right {
                 background: #fee2e2 !important;
                 box-shadow: inset 4px 0 0 var(--right-foot) !important;
             }
+            .track-label .foot-role { color: #555 !important; }
             .track-label .start-tag {
                 background: rgba(0, 0, 0, 0.15) !important;
                 color: black !important;
@@ -400,6 +469,9 @@
         <button class="primary" onclick="addMeasure()">+ Measure</button>
         <button id="remove-measure-btn" onclick="removeMeasure()">− Measure</button>
         <span class="divider"></span>
+        <button id="hide-lead-btn"   onclick="toggleHideLead()">Hide Lead</button>
+        <button id="hide-follow-btn" onclick="toggleHideFollow()">Hide Follow</button>
+        <span class="divider"></span>
         <button onclick="exportFile()">Export</button>
         <button onclick="triggerImport()">Import</button>
         <button onclick="window.print()">Print</button>
@@ -425,7 +497,10 @@
             <span>Annotation (move / lyric / section)</span>
         </div>
         <div class="legend-item" style="opacity: 0.8;">
-            <span>Blue = left &nbsp;•&nbsp; Red = right</span>
+            <span>Blue = left foot &nbsp;•&nbsp; Red = right foot</span>
+        </div>
+        <div class="legend-item" style="opacity: 0.8;">
+            <span>Top two rows = <strong>Lead</strong>, bottom two = <strong>Follow</strong></span>
         </div>
     </div>
 
@@ -436,7 +511,8 @@
     <div class="instructions">
         <strong>Footwork:</strong> click an empty cell to set weight (solid). Click again for a tap (hollow ring). Click a third time to clear. Click and drag across a row to mark a slide / rond de jambe — the trail is hollow, only the cell where you release is solid weight (the landing). Click or drag from a slide cell to erase it.<br>
         <strong>Annotations:</strong> click and drag across the <em>Annotations</em> row to add a label for a move, lyric, song section, etc. Click an existing annotation to edit it; clear the text and confirm to delete.<br>
-        <strong>Starting weight:</strong> click <em>Left Foot</em> or <em>Right Foot</em> to mark which foot has weight before count 1. Both can be marked for split weight.<br>
+        <strong>Lead &amp; Follow:</strong> the top two rows are the lead's feet, the bottom two are the follow's. A thicker horizontal line separates the two dancers. Use <code>Hide Lead</code> / <code>Hide Follow</code> to focus on a single dancer — the hidden data is preserved (and still exports and prints if you toggle it back on).<br>
+        <strong>Starting weight:</strong> click any foot's row label (e.g. <em>Lead Right</em>) to mark that foot as having weight before count 1. Any combination of the four feet can be marked.<br>
         <strong>Measures:</strong> <code>+ Measure</code> adds another 8-beat bar; <code>− Measure</code> removes the last one.<br>
         <strong>Save / load:</strong> <code>Export</code> downloads a JSON file of the current state; <code>Import</code> loads one back. <code>Print</code> opens the print dialog (use it to save as PDF too).<br>
         <strong>Undo:</strong> <kbd>⌘Z</kbd> (macOS) or <kbd>Ctrl+Z</kbd>. Every click, drag, annotation, label toggle, measure change, import, or Clear Grid is one undo step.
@@ -449,23 +525,33 @@
     // ===================== Config =====================
     const BEATS_PER_MEASURE = 8;
     const SUBDIVISIONS      = 2;            // swing 8ths: 1, n
-    const TRACKS            = ['left', 'right'];
+    // Partner-dance footwork: lead and follow each have a left and right foot.
+    // Track keys are "${role}-${side}". Visual styling keys off side only
+    // (left = blue, right = red); role only affects layout and labelling.
+    const ROLES = ['lead', 'follow'];
+    const SIDES = ['left', 'right'];
+    const TRACKS = [];
+    ROLES.forEach(r => SIDES.forEach(s => TRACKS.push(`${r}-${s}`)));
+
+    function sideOf(track) { return track.endsWith('left') ? 'left' : 'right'; }
+    function roleOf(track) { return track.startsWith('lead') ? 'lead' : 'follow'; }
 
     // ===================== State ======================
     let numMeasures = 1;
     let nextAnnotationId = 1;
 
-    const cellState = {
-        left:  new Array(measureTicks()).fill(null),
-        right: new Array(measureTicks()).fill(null),
-    };
-    const startWeight = { left: false, right: false };
+    function ticksPerMeasure() { return BEATS_PER_MEASURE * SUBDIVISIONS; }
+    function measureTicks()    { return numMeasures * ticksPerMeasure(); }
+
+    const cellState   = {};
+    const startWeight = {};
+    TRACKS.forEach(t => {
+        cellState[t]   = new Array(measureTicks()).fill(null);
+        startWeight[t] = false;
+    });
     const annotations = []; // [{ id, startTick, endTick, text }]
 
     const grid = document.getElementById('grid');
-
-    function ticksPerMeasure() { return BEATS_PER_MEASURE * SUBDIVISIONS; }
-    function measureTicks()    { return numMeasures * ticksPerMeasure(); }
 
     // ===================== Cell helpers ===============
     function getCell(track, tick) {
@@ -476,14 +562,15 @@
         cellState[track][tick] = state;
         const cell = getCell(track, tick);
         if (!cell) return;
+        const side = sideOf(track);
         cell.classList.remove(
             'weight-left', 'weight-right',
             'tap-left',    'tap-right',
             'slide-left',  'slide-right'
         );
-        if (state === 'weight')     cell.classList.add('weight-' + track);
-        else if (state === 'tap')   cell.classList.add('tap-'    + track);
-        else if (state === 'slide') cell.classList.add('slide-'  + track);
+        if (state === 'weight')     cell.classList.add('weight-' + side);
+        else if (state === 'tap')   cell.classList.add('tap-'    + side);
+        else if (state === 'slide') cell.classList.add('slide-'  + side);
     }
 
     function setStartWeight(track, value) {
@@ -508,24 +595,28 @@
     const MAX_UNDO  = 200;
 
     function snapshotState() {
-        return {
+        const snap = {
             numMeasures,
-            left:  cellState.left.slice(),
-            right: cellState.right.slice(),
-            startLeft:  startWeight.left,
-            startRight: startWeight.right,
+            cells: {},
+            startWeight: {},
             annotations: annotations.map(a => ({ ...a })),
         };
+        TRACKS.forEach(t => {
+            snap.cells[t]       = cellState[t].slice();
+            snap.startWeight[t] = startWeight[t];
+        });
+        return snap;
     }
 
     function statesEqual(a, b) {
         if (a.numMeasures !== b.numMeasures) return false;
-        if (a.startLeft   !== b.startLeft)   return false;
-        if (a.startRight  !== b.startRight)  return false;
-        if (a.left.length !== b.left.length) return false;
-        for (let i = 0; i < a.left.length; i++) {
-            if (a.left[i]  !== b.left[i])  return false;
-            if (a.right[i] !== b.right[i]) return false;
+        for (const t of TRACKS) {
+            if (a.startWeight[t] !== b.startWeight[t]) return false;
+            const al = a.cells[t], bl = b.cells[t];
+            if (al.length !== bl.length) return false;
+            for (let i = 0; i < al.length; i++) {
+                if (al[i] !== bl[i]) return false;
+            }
         }
         if (a.annotations.length !== b.annotations.length) return false;
         for (let i = 0; i < a.annotations.length; i++) {
@@ -545,11 +636,11 @@
     }
 
     function restoreState(snap) {
-        numMeasures        = snap.numMeasures;
-        cellState.left     = snap.left.slice();
-        cellState.right    = snap.right.slice();
-        startWeight.left   = snap.startLeft;
-        startWeight.right  = snap.startRight;
+        numMeasures = snap.numMeasures;
+        TRACKS.forEach(t => {
+            cellState[t]   = snap.cells[t].slice();
+            startWeight[t] = snap.startWeight[t];
+        });
         annotations.length = 0;
         snap.annotations.forEach(a => annotations.push({ ...a }));
         rebuildGrid();
@@ -767,19 +858,33 @@
             grid.appendChild(trig);
         }
 
-        // --- Rows 3 & 4: Foot rows
+        // --- Rows 3-6: Foot rows (lead-left, lead-right, follow-left, follow-right)
         TRACKS.forEach((track, ti) => {
-            const rowNum = 3 + ti;
+            const rowNum     = 3 + ti;
+            const role       = roleOf(track);
+            const side       = sideOf(track);
+            // The last row of the lead group gets a thicker bottom border to
+            // visually separate it from the follow group below.
+            const isLastLead = track === 'lead-right';
 
             const label = document.createElement('div');
             label.className     = `track-label track-${track}`;
+            if (isLastLead) label.classList.add('role-divider-bottom');
             label.title         = 'Click to toggle whether this foot has weight at the start of the bar';
             label.style.gridRow = rowNum;
             label.style.gridColumn = '1';
 
             const name = document.createElement('span');
-            name.className   = 'foot-name';
-            name.textContent = track === 'left' ? 'Left Foot' : 'Right Foot';
+            name.className = 'foot-name';
+            const roleEl = document.createElement('span');
+            roleEl.className   = 'foot-role';
+            roleEl.textContent = role === 'lead' ? 'Lead' : 'Follow';
+            const sideEl = document.createElement('span');
+            sideEl.className   = 'foot-side';
+            sideEl.textContent = side === 'left' ? 'Left' : 'Right';
+            name.appendChild(roleEl);
+            name.appendChild(sideEl);
+
             const tag = document.createElement('span');
             tag.className   = 'start-tag';
             tag.textContent = 'start';
@@ -793,6 +898,7 @@
             for (let i = 0; i < T; i++) {
                 const cell = document.createElement('div');
                 cell.className     = 'cell';
+                if (isLastLead) cell.classList.add('role-divider-bottom');
                 cell.dataset.tick  = i;
                 cell.dataset.track = track;
                 cell.style.gridRow = rowNum;
@@ -822,13 +928,43 @@
         document.getElementById('remove-measure-btn').disabled = numMeasures <= 1;
     }
 
+    // ===================== Hide Lead / Follow =========
+    // View-only toggles — these do NOT touch cellState, undo history, or
+    // exported data. They just collapse the matching rows visually.
+    let leadHidden   = false;
+    let followHidden = false;
+
+    function toggleHideLead() {
+        leadHidden = !leadHidden;
+        updateVisibility();
+    }
+
+    function toggleHideFollow() {
+        followHidden = !followHidden;
+        updateVisibility();
+    }
+
+    function updateVisibility() {
+        grid.classList.toggle('hide-lead',   leadHidden);
+        grid.classList.toggle('hide-follow', followHidden);
+
+        const lBtn = document.getElementById('hide-lead-btn');
+        const fBtn = document.getElementById('hide-follow-btn');
+        lBtn.textContent = leadHidden   ? 'Show Lead'   : 'Hide Lead';
+        fBtn.textContent = followHidden ? 'Show Follow' : 'Hide Follow';
+        // Disallow hiding both at once — there'd be nothing left to chart on.
+        lBtn.disabled = !leadHidden   && followHidden;
+        fBtn.disabled = !followHidden && leadHidden;
+    }
+
     // ===================== Measures ===================
     function addMeasure() {
         pushUndo();
         numMeasures++;
         const extra = ticksPerMeasure();
-        cellState.left  = cellState.left.concat(new Array(extra).fill(null));
-        cellState.right = cellState.right.concat(new Array(extra).fill(null));
+        TRACKS.forEach(t => {
+            cellState[t] = cellState[t].concat(new Array(extra).fill(null));
+        });
         rebuildGrid();
     }
 
@@ -837,8 +973,9 @@
         pushUndo();
         numMeasures--;
         const T = measureTicks();
-        cellState.left  = cellState.left.slice(0, T);
-        cellState.right = cellState.right.slice(0, T);
+        TRACKS.forEach(t => {
+            cellState[t] = cellState[t].slice(0, T);
+        });
         // Truncate annotations that extend into the removed range; drop those entirely outside.
         for (let i = annotations.length - 1; i >= 0; i--) {
             if (annotations[i].startTick >= T) {
@@ -854,12 +991,10 @@
     function clearGrid() {
         pushUndo();
         const T = measureTicks();
-        for (let i = 0; i < T; i++) {
-            cellState.left[i]  = null;
-            cellState.right[i] = null;
-        }
-        setStartWeight('left',  false);
-        setStartWeight('right', false);
+        TRACKS.forEach(t => {
+            for (let i = 0; i < T; i++) cellState[t][i] = null;
+            setStartWeight(t, false);
+        });
         annotations.length = 0;
         rebuildGrid();
     }
@@ -867,17 +1002,20 @@
     // ===================== Import / Export ============
     function exportFile() {
         const data = {
-            version: 1,
+            version:         2,
             beatsPerMeasure: BEATS_PER_MEASURE,
             subdivisions:    SUBDIVISIONS,
+            roles:           ROLES,
+            sides:           SIDES,
             numMeasures,
-            startWeight:     { ...startWeight },
-            cells: {
-                left:  cellState.left.slice(),
-                right: cellState.right.slice(),
-            },
-            annotations: annotations.map(a => ({ ...a })),
+            startWeight:     {},
+            cells:           {},
+            annotations:     annotations.map(a => ({ ...a })),
         };
+        TRACKS.forEach(t => {
+            data.cells[t]       = cellState[t].slice();
+            data.startWeight[t] = startWeight[t];
+        });
         const json = JSON.stringify(data, null, 2);
         const blob = new Blob([json], { type: 'application/json' });
         const url  = URL.createObjectURL(blob);
@@ -905,25 +1043,30 @@
         const reader = new FileReader();
         reader.onload = (e) => {
             try {
-                const data = JSON.parse(e.target.result);
+                const raw = JSON.parse(e.target.result);
+                const data = migrateImportedData(raw);
                 if (typeof data.numMeasures !== 'number' || data.numMeasures < 1) {
                     throw new Error('Missing or invalid numMeasures.');
                 }
                 if (data.beatsPerMeasure !== BEATS_PER_MEASURE || data.subdivisions !== SUBDIVISIONS) {
                     throw new Error('File uses a different beats/subdivisions configuration.');
                 }
-                if (!data.cells || !Array.isArray(data.cells.left) || !Array.isArray(data.cells.right)) {
-                    throw new Error('Missing cell data.');
-                }
+                if (!data.cells) throw new Error('Missing cell data.');
                 const T = data.numMeasures * ticksPerMeasure();
-                if (data.cells.left.length !== T || data.cells.right.length !== T) {
-                    throw new Error('Cell array length does not match numMeasures.');
+                for (const t of TRACKS) {
+                    if (!Array.isArray(data.cells[t])) {
+                        throw new Error(`Missing cell data for "${t}".`);
+                    }
+                    if (data.cells[t].length !== T) {
+                        throw new Error(`Cell array length for "${t}" does not match numMeasures.`);
+                    }
                 }
                 const validStates = new Set([null, 'weight', 'tap', 'slide']);
-                for (let i = 0; i < T; i++) {
-                    if (!validStates.has(data.cells.left[i]))  data.cells.left[i]  = null;
-                    if (!validStates.has(data.cells.right[i])) data.cells.right[i] = null;
-                }
+                TRACKS.forEach(t => {
+                    for (let i = 0; i < T; i++) {
+                        if (!validStates.has(data.cells[t][i])) data.cells[t][i] = null;
+                    }
+                });
 
                 const incomingAnns = (data.annotations || []).filter(a =>
                     typeof a === 'object' && a !== null
@@ -940,13 +1083,17 @@
                     if (a.id >= nextAnnotationId) nextAnnotationId = a.id + 1;
                 });
 
+                const newCells = {}, newStart = {};
+                TRACKS.forEach(t => {
+                    newCells[t] = data.cells[t].slice();
+                    newStart[t] = !!(data.startWeight && data.startWeight[t]);
+                });
+
                 pushUndo();
                 restoreState({
                     numMeasures: data.numMeasures,
-                    left:  data.cells.left.slice(),
-                    right: data.cells.right.slice(),
-                    startLeft:  !!(data.startWeight && data.startWeight.left),
-                    startRight: !!(data.startWeight && data.startWeight.right),
+                    cells:       newCells,
+                    startWeight: newStart,
                     annotations: incomingAnns,
                 });
             } catch (err) {
@@ -955,6 +1102,32 @@
         };
         reader.onerror = () => alert('Could not read file.');
         reader.readAsText(file);
+    }
+
+    // v1 files had a single dancer with cells.left / cells.right and
+    // startWeight.left / startWeight.right. Migrate them onto the lead so the
+    // chart is preserved; follow rows come in empty.
+    function migrateImportedData(data) {
+        const isV1 = (data.version === 1 || data.version === undefined)
+            && data.cells && Array.isArray(data.cells.left) && Array.isArray(data.cells.right);
+        if (!isV1) return data;
+        const T = (data.numMeasures || 1) * ticksPerMeasure();
+        return {
+            ...data,
+            version: 2,
+            cells: {
+                'lead-left':    data.cells.left.slice(),
+                'lead-right':   data.cells.right.slice(),
+                'follow-left':  new Array(T).fill(null),
+                'follow-right': new Array(T).fill(null),
+            },
+            startWeight: {
+                'lead-left':    !!(data.startWeight && data.startWeight.left),
+                'lead-right':   !!(data.startWeight && data.startWeight.right),
+                'follow-left':  false,
+                'follow-right': false,
+            },
+        };
     }
 
     // ===================== Keyboard ===================
@@ -975,6 +1148,7 @@
 
     // ===================== Init =======================
     rebuildGrid();
+    updateVisibility();
 </script>
 
 </body>

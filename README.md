@@ -6,28 +6,36 @@ A lightweight, single-file web tool for notating footwork against a musical time
 
 `FeetMusic.html` renders an 8-beat (per measure) timeline in West Coast Swing's swing 8ths — counts of `1 n 2 n 3 n …` where `n` is the swung off-beat (a triplet-leaning `a`, not a straight `&`). It gives you:
 
-- Two foot rows (left, right) where every tick can be marked as **weight**, **tap**, or part of a **slide / dragged step**.
+- **Four foot rows** — Lead Left, Lead Right, Follow Left, Follow Right — where every tick can be marked as **weight**, **tap**, or part of a **slide / dragged step**. The Lead and Follow groups are visually separated by a thick divider so each dancer's pattern reads independently.
 - An **Annotations** row above the feet for free-form labels spanning a range of ticks — name moves, drop in lyrics, mark song sections.
-- A clickable starting-weight indicator on each foot row.
+- A clickable starting-weight indicator on each of the four feet.
 - Variable-length charts: add more measures as the choreography grows.
-- Import / export to a JSON file, browser print (great for save-as-PDF).
+- Import / export to a JSON file (with backwards-compatible loading of older single-dancer files), browser print (great for save-as-PDF).
 - One-key undo for every interaction.
 
 Open `FeetMusic.html` in any modern browser. No build step, no server, no dependencies.
 
 ## Usage
 
-### Footwork (Left Foot / Right Foot rows)
+### Footwork rows (Lead Left, Lead Right, Follow Left, Follow Right)
+
+Each dancer gets two rows. The top two belong to the **Lead**, the bottom two to the **Follow**, with a thicker horizontal divider between them. Colors stay consistent for legibility: blue means "left foot", red means "right foot", regardless of role.
 
 - **Click an empty cell** to put weight on that foot at that tick (solid color).
 - **Click again** to convert it to a tap — a discrete touch with no weight (hollow ring).
 - **Click a third time** to clear it.
 - **Click and drag across a row** to mark a continuous foot motion like a rond de jambe or a slide. Cells you pass through render as a connected horizontal bar (no weight); only the cell where you release stays solid — the landing.
 - **Click a slide cell** to clear it, or **drag from a slide cell** to wipe a whole slide (every cell you touch is cleared).
+- Drags stay within a single row, so the lead's right foot can't accidentally paint into the follow's left foot, etc.
 
 ### Starting weight
 
-- **Click the `Left Foot` or `Right Foot` row label** to mark that foot as having weight before count 1. A colored left stripe and a `START` badge appear on the active label. Both feet can be marked at once for a split-weight ready position; click again to toggle off.
+- **Click any foot's row label** (e.g. `Lead Right`) to mark that foot as having weight before count 1. A colored left stripe and a `START` badge appear on the active label. Any combination of the four feet can be marked simultaneously (split weight, ready positions, etc.); click again to toggle off.
+
+### Hide Lead / Hide Follow
+
+- **Hide Lead** / **Hide Follow** collapse one dancer's two rows out of view so you can focus on the other. The toggle is purely visual — cell data, starting weight, annotations, and the JSON export all still include the hidden role. You can't hide both at the same time; the second button disables itself in that case.
+- Printing respects the toggle: a chart with one role hidden prints with just the visible role's rows.
 
 ### Annotations row
 
@@ -64,16 +72,27 @@ Open `FeetMusic.html` in any modern browser. No build step, no server, no depend
 
 ## File format (Export / Import)
 
+Current schema (version 2):
+
 ```json
 {
-  "version": 1,
+  "version": 2,
   "beatsPerMeasure": 8,
   "subdivisions": 2,
+  "roles": ["lead", "follow"],
+  "sides": ["left", "right"],
   "numMeasures": 2,
-  "startWeight": { "left": true, "right": false },
+  "startWeight": {
+    "lead-left":    false,
+    "lead-right":   true,
+    "follow-left":  true,
+    "follow-right": false
+  },
   "cells": {
-    "left":  ["weight", null, "tap", null, "slide", "weight", ...],
-    "right": [null, "weight", null, null, ...]
+    "lead-left":    ["weight", null, "tap", null, "slide", "weight", ...],
+    "lead-right":   [null, "weight", null, null, ...],
+    "follow-left":  [...],
+    "follow-right": [...]
   },
   "annotations": [
     { "id": 1, "startTick": 0,  "endTick": 7,  "text": "Sugar Push" },
@@ -82,7 +101,9 @@ Open `FeetMusic.html` in any modern browser. No build step, no server, no depend
 }
 ```
 
-`cells.left` / `cells.right` are length `numMeasures * beatsPerMeasure * subdivisions`. Each entry is one of `null`, `"weight"`, `"tap"`, `"slide"`. Annotation `startTick` and `endTick` are inclusive, zero-based tick indices.
+Each `cells.<role>-<side>` array has length `numMeasures * beatsPerMeasure * subdivisions`. Each entry is one of `null`, `"weight"`, `"tap"`, `"slide"`. Annotation `startTick` and `endTick` are inclusive, zero-based tick indices.
+
+**Backwards compatibility:** version-1 files (single dancer, with `cells.left` / `cells.right` and `startWeight.left` / `startWeight.right`) still load — their footwork is migrated onto the Lead rows, and the Follow rows come in empty.
 
 ## Why
 
