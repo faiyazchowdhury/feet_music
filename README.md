@@ -4,22 +4,50 @@ A lightweight, single-file web tool for notating footwork against a musical time
 
 ## What it does
 
-`FeetMusic.html` renders an 8-beat timeline in West Coast Swing's swing 8ths — counts of `1 n 2 n 3 n …` where `n` is the swung off-beat (a triplet-leaning `a`, not a straight `&`). One row per foot. Click and drag across the grid to paint where weight lives on each foot, beat by beat.
+`FeetMusic.html` renders an 8-beat (per measure) timeline in West Coast Swing's swing 8ths — counts of `1 n 2 n 3 n …` where `n` is the swung off-beat (a triplet-leaning `a`, not a straight `&`). It gives you:
 
-## Usage
+- Two foot rows (left, right) where every tick can be marked as **weight**, **tap**, or part of a **slide / dragged step**.
+- An **Annotations** row above the feet for free-form labels spanning a range of ticks — name moves, drop in lyrics, mark song sections.
+- A clickable starting-weight indicator on each foot row.
+- Variable-length charts: add more measures as the choreography grows.
+- Import / export to a JSON file, browser print (great for save-as-PDF).
+- One-key undo for every interaction.
 
 Open `FeetMusic.html` in any modern browser. No build step, no server, no dependencies.
 
-There are no paint modes. Every interaction is either a click or a drag on a single foot row:
+## Usage
+
+### Footwork (Left Foot / Right Foot rows)
 
 - **Click an empty cell** to put weight on that foot at that tick (solid color).
 - **Click again** to convert it to a tap — a discrete touch with no weight (hollow ring).
 - **Click a third time** to clear it.
-- **Click and drag across a row** to mark a continuous foot motion like a rond de jambe or a slide. The cells you pass through render as a connected horizontal bar (foot is moving through, no weight). Only the cell where you release the mouse stays solid — that's where the foot lands and takes weight.
-- **Click a slide cell** to clear it, or **drag from a slide cell** to wipe a whole slide — every cell the drag touches is cleared.
-- **Click the `Left Foot` / `Right Foot` row label** to mark which foot has weight at the start of the bar. A colored left stripe and `start` badge appear on the active label. Both feet can be marked at once for a split-weight ready position; click again to toggle off.
-- **Clear Grid** wipes everything (including the starting-weight marks).
-- **Undo:** `⌘Z` on macOS, `Ctrl+Z` elsewhere. Each click, drag, label toggle, or Clear Grid is one undo step (up to 200 levels deep).
+- **Click and drag across a row** to mark a continuous foot motion like a rond de jambe or a slide. Cells you pass through render as a connected horizontal bar (no weight); only the cell where you release stays solid — the landing.
+- **Click a slide cell** to clear it, or **drag from a slide cell** to wipe a whole slide (every cell you touch is cleared).
+
+### Starting weight
+
+- **Click the `Left Foot` or `Right Foot` row label** to mark that foot as having weight before count 1. A colored left stripe and a `START` badge appear on the active label. Both feet can be marked at once for a split-weight ready position; click again to toggle off.
+
+### Annotations row
+
+- **Click and drag across the `Annotations` row** to label a range of ticks. A prompt asks for the text (e.g. *"Sugar Push"*, *"Verse 1"*, *"break in the music"*). Leave blank or cancel to skip.
+- **Click an existing annotation pill** to edit it. Clear the text and confirm to delete.
+
+### Measures
+
+- **`+ Measure`** appends another 8-beat bar to the right. Counts restart at `1` and a thicker measure-line separates the bars.
+- **`− Measure`** removes the last bar. Annotations entirely in the removed range are dropped; annotations that span into the removed range are truncated.
+
+### Save / load / print
+
+- **Export** downloads a JSON file describing the current chart (cells, starting weight, annotations, number of measures). The filename is timestamped.
+- **Import** opens a file picker and loads a previously-exported JSON file back in. Incompatible files (different beats / subdivisions, malformed data) are rejected with a message.
+- **Print** opens the browser's print dialog. The stylesheet hides controls and instructions, switches to a light theme that prints cleanly, and scales the grid to fit the page. Use the system "Save as PDF" option here too.
+
+### Undo
+
+- `⌘Z` on macOS or `Ctrl+Z` elsewhere. Each click, drag, annotation, label toggle, measure change, import, or Clear Grid is one undo step (up to 200 levels deep).
 
 ## Visual language
 
@@ -27,23 +55,42 @@ There are no paint modes. Every interaction is either a click or a drag on a sin
 |---|---|
 | Solid blue / red block | The foot is bearing **weight** at that tick. |
 | Hollow blue / red ring | A **tap** — discrete touch at that tick, no weight. |
-| Horizontal blue / red bar (connects across adjacent cells) | A **slide / dragged step** — the foot is moving through this tick, no weight. Use this for ronds de jambe, sweeps, slides, etc. |
+| Horizontal blue / red bar (connects across adjacent cells) | A **slide / dragged step** — the foot is moving through, no weight. Use for ronds de jambe, sweeps, slides. |
+| Yellow pill in the Annotations row | An **annotation** spanning a tick range — a move name, lyric, song section, etc. |
+| Colored left stripe + `START` on a foot label | That foot is **carrying weight before count 1**. |
+| Thicker vertical line every 8 beats | A **measure boundary**. |
 | Blue | Left foot |
 | Red | Right foot |
 
-## Layout
+## File format (Export / Import)
 
-- **Columns:** 8 beats × 2 subdivisions = 16 ticks. The counts are `1 n 2 n 3 n …` where `n` is the swung off-beat — what would be the `a` in a straight-feel `1 e & a` 16th-note grid, played with West Coast Swing's characteristic swung feel. The label on each off-beat column reads `n (a swung)` as a reminder. Whole-beat boundaries are drawn thicker so you can scan the bar at a glance.
-- **Rows:** one for the left foot, one for the right foot.
-- **Colors:** blue = left foot, red = right foot.
+```json
+{
+  "version": 1,
+  "beatsPerMeasure": 8,
+  "subdivisions": 2,
+  "numMeasures": 2,
+  "startWeight": { "left": true, "right": false },
+  "cells": {
+    "left":  ["weight", null, "tap", null, "slide", "weight", ...],
+    "right": [null, "weight", null, null, ...]
+  },
+  "annotations": [
+    { "id": 1, "startTick": 0,  "endTick": 7,  "text": "Sugar Push" },
+    { "id": 2, "startTick": 16, "endTick": 23, "text": "Verse 1"    }
+  ]
+}
+```
+
+`cells.left` / `cells.right` are length `numMeasures * beatsPerMeasure * subdivisions`. Each entry is one of `null`, `"weight"`, `"tap"`, `"slide"`. Annotation `startTick` and `endTick` are inclusive, zero-based tick indices.
 
 ## Why
 
-Standard sheet music doesn't encode where the dancer's weight is, and Labanotation is overkill when all you need is *"on count 3 my weight transfers to the left foot, and my right foot taps on 4n."* This tool gives you a 16-tick canvas per bar tuned to West Coast Swing's swing 8ths, with click-and-drag input for weighted steps, taps, and ronds de jambe.
+Standard sheet music doesn't encode where the dancer's weight is, and Labanotation is overkill when all you need is *"on count 3 my weight transfers to the left foot, and my right foot taps on 4n while we hit the lyric 'midnight'."* This tool gives you a swung-8th canvas, intuitive click-and-drag input for weighted steps, taps and ronds de jambe, free-form annotations for context, and persistence so you can build a library of patterns.
 
 ## Roadmap
 
-- Configurable number of bars and time signature.
 - Audio metronome / playback of the notated pattern.
-- Save / load patterns (URL hash or JSON export).
+- Configurable time signature (currently fixed at 8-beat measures with swing-8th subdivisions).
 - Touch / mobile support.
+- Multi-pattern library and sharable URLs.

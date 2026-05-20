@@ -10,9 +10,12 @@
             --panel-color: #2d2d2d;
             --grid-line: #444444;
             --beat-line: #666666;
+            --measure-line: #aaaaaa;
             --text-color: #ffffff;
             --left-foot: #3b82f6;
             --right-foot: #ef4444;
+            --annotation: #f59e0b;
+            --annotation-hover: #fbbf24;
         }
 
         body {
@@ -28,7 +31,7 @@
 
         .container {
             width: 100%;
-            max-width: 1100px;
+            max-width: 1200px;
             background-color: var(--panel-color);
             border-radius: 8px;
             padding: 20px;
@@ -44,39 +47,51 @@
         .controls {
             margin-bottom: 15px;
             display: flex;
-            gap: 10px;
+            gap: 8px;
             flex-wrap: wrap;
             align-items: center;
+        }
+
+        .controls .spacer { flex: 1; }
+        .controls .divider {
+            width: 1px;
+            height: 24px;
+            background: #555;
+            margin: 0 4px;
         }
 
         button {
             background-color: #444;
             color: white;
             border: none;
-            padding: 8px 16px;
+            padding: 8px 14px;
             border-radius: 4px;
             cursor: pointer;
             font-weight: 500;
-            transition: background 0.2s;
+            font-size: 13px;
+            transition: background 0.15s, opacity 0.15s;
         }
 
-        button:hover {
-            background-color: #555;
+        button:hover:not(:disabled) { background-color: #555; }
+
+        button:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
         }
 
-        button.clear {
-            background-color: #7f1d1d;
-        }
-        button.clear:hover {
-            background-color: #991b1b;
-        }
+        button.primary       { background-color: #1d4ed8; }
+        button.primary:hover { background-color: #2563eb; }
+
+        button.clear         { background-color: #7f1d1d; }
+        button.clear:hover   { background-color: #991b1b; }
 
         .legend {
             display: flex;
-            gap: 20px;
+            gap: 18px;
             margin-bottom: 12px;
-            font-size: 14px;
+            font-size: 13px;
             flex-wrap: wrap;
+            align-items: center;
         }
 
         .legend-item {
@@ -105,6 +120,13 @@
             border-radius: 1px;
         }
 
+        .annotation-box {
+            width: 22px;
+            height: 14px;
+            background: var(--annotation);
+            border-radius: 3px;
+        }
+
         .timeline-wrapper {
             overflow-x: auto;
             border: 1px solid var(--grid-line);
@@ -113,26 +135,13 @@
 
         .timeline-grid {
             display: grid;
-            grid-template-columns: 100px repeat(16, 1fr);
-            min-width: 900px;
-        }
-
-        .cell {
-            height: 50px;
-            border-right: 1px dashed var(--grid-line);
-            border-bottom: 1px solid var(--grid-line);
-            position: relative;
-            user-select: none;
-            box-sizing: border-box;
-            cursor: pointer;
-        }
-
-        .cell.beat-line {
-            border-right: 2px solid var(--beat-line);
+            /* --total-ticks is set from JS based on numMeasures. */
+            grid-template-columns: 120px repeat(var(--total-ticks, 16), minmax(36px, 1fr));
+            grid-template-rows: 38px 32px 50px 50px;
+            min-width: calc(120px + var(--total-ticks, 16) * 36px);
         }
 
         .header-cell {
-            height: 38px;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -145,6 +154,11 @@
             border-bottom: 2px solid var(--beat-line);
         }
 
+        .header-cell.corner-label {
+            font-size: 12px;
+            color: #999;
+        }
+
         .header-cell .sub-label {
             font-size: 9px;
             font-weight: normal;
@@ -152,9 +166,53 @@
             margin-top: 1px;
         }
 
-        .header-cell.beat-line {
+        .header-cell.beat-line { border-right: 2px solid var(--beat-line); }
+
+        .annotation-label {
+            display: flex;
+            align-items: center;
+            padding: 0 8px 0 10px;
+            font-weight: 600;
+            font-size: 12px;
+            color: #aaa;
+            background-color: #222;
             border-right: 2px solid var(--beat-line);
+            border-bottom: 1px solid var(--grid-line);
+            user-select: none;
         }
+
+        .annotation-trigger {
+            background-color: #1f1f1f;
+            border-right: 1px dashed var(--grid-line);
+            border-bottom: 1px solid var(--grid-line);
+            cursor: crosshair;
+            user-select: none;
+            position: relative;
+        }
+
+        .annotation-trigger.beat-line { border-right: 2px solid var(--beat-line); }
+        .annotation-trigger.annotation-preview { background-color: rgba(245, 158, 11, 0.3); }
+
+        .annotation-pill {
+            margin: 3px 2px;
+            padding: 4px 8px;
+            background: var(--annotation);
+            color: #1a1a1a;
+            font-size: 12px;
+            font-weight: 700;
+            border-radius: 4px;
+            cursor: pointer;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 3;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+            transition: background 0.15s;
+        }
+        .annotation-pill:hover { background: var(--annotation-hover); }
 
         .track-label {
             display: flex;
@@ -170,10 +228,7 @@
             user-select: none;
             transition: background-color 0.15s;
         }
-
-        .track-label:hover {
-            background-color: #2a2a2a;
-        }
+        .track-label:hover { background-color: #2a2a2a; }
 
         .track-label .start-tag {
             display: none;
@@ -187,9 +242,7 @@
             font-weight: 700;
         }
 
-        .track-label.starts-with-weight .start-tag {
-            display: inline-block;
-        }
+        .track-label.starts-with-weight .start-tag { display: inline-block; }
 
         .track-label.starts-with-weight.track-left {
             background: linear-gradient(90deg, rgba(59, 130, 246, 0.35), #222 75%);
@@ -201,19 +254,35 @@
             box-shadow: inset 4px 0 0 var(--right-foot);
         }
 
+        .cell {
+            border-right: 1px dashed var(--grid-line);
+            border-bottom: 1px solid var(--grid-line);
+            position: relative;
+            user-select: none;
+            box-sizing: border-box;
+            cursor: pointer;
+        }
+        .cell.beat-line { border-right: 2px solid var(--beat-line); }
+
+        /* Measure boundaries: a thick line at the end of each measure. */
+        .cell.measure-line,
+        .annotation-trigger.measure-line,
+        .header-cell.measure-line {
+            border-right: 3px solid var(--measure-line);
+        }
+
         /* Weighted: solid colored block */
         .cell.weight-left  { background-color: var(--left-foot);  }
         .cell.weight-right { background-color: var(--right-foot); }
 
-        /* Tap: hollow ring at the cell center — discrete touch, no weight */
+        /* Tap: hollow ring — discrete touch, no weight */
         .cell.tap-left::after,
         .cell.tap-right::after {
             content: '';
             position: absolute;
             top: 50%; left: 50%;
             transform: translate(-50%, -50%);
-            width: 20px;
-            height: 20px;
+            width: 20px; height: 20px;
             border-radius: 50%;
             box-sizing: border-box;
             border: 2.5px solid currentColor;
@@ -222,15 +291,12 @@
         .cell.tap-left  { color: var(--left-foot);  }
         .cell.tap-right { color: var(--right-foot); }
 
-        /* Slide: horizontal bar across the cell — continuous motion, no weight.
-           Spans the full cell width so adjacent slide cells visually connect. */
+        /* Slide: horizontal bar — continuous motion, no weight */
         .cell.slide-left::after,
         .cell.slide-right::after {
             content: '';
             position: absolute;
-            top: 50%;
-            left: 0;
-            right: 0;
+            top: 50%; left: 0; right: 0;
             transform: translateY(-50%);
             height: 6px;
             background: currentColor;
@@ -239,15 +305,80 @@
         .cell.slide-left  { color: var(--left-foot);  }
         .cell.slide-right { color: var(--right-foot); }
 
-        .timeline-grid .cell:last-child {
-            border-right: none;
-        }
-
         .instructions {
             margin-top: 20px;
             font-size: 14px;
             color: #aaa;
             line-height: 1.6;
+        }
+
+        code, kbd {
+            background: #444;
+            border-radius: 3px;
+            padding: 1px 5px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 12px;
+        }
+
+        @media print {
+            body {
+                background: white !important;
+                color: black !important;
+                padding: 0 !important;
+            }
+            .container {
+                background: white !important;
+                box-shadow: none !important;
+                padding: 10px !important;
+                max-width: none !important;
+            }
+            h1 { color: black !important; font-size: 18px; margin-bottom: 10px; }
+            .controls, .instructions { display: none !important; }
+            .legend { color: black !important; font-size: 11px; gap: 12px; }
+            .timeline-wrapper {
+                overflow: visible !important;
+                border: 1px solid #888 !important;
+            }
+            .timeline-grid {
+                /* Fit page width; ignore screen min-width and min cell width. */
+                min-width: 0 !important;
+                width: 100% !important;
+                grid-template-columns: 70px repeat(var(--total-ticks, 16), 1fr) !important;
+                grid-template-rows: 30px 26px 36px 36px !important;
+            }
+            .header-cell, .track-label, .annotation-label {
+                background: #f0f0f0 !important;
+                color: black !important;
+            }
+            .header-cell .sub-label { color: #555 !important; }
+            .cell, .annotation-trigger {
+                background: white !important;
+                border-color: #888 !important;
+            }
+            .cell.weight-left  { background-color: var(--left-foot)  !important; }
+            .cell.weight-right { background-color: var(--right-foot) !important; }
+            .track-label.starts-with-weight.track-left {
+                background: #dbeafe !important;
+                box-shadow: inset 4px 0 0 var(--left-foot) !important;
+            }
+            .track-label.starts-with-weight.track-right {
+                background: #fee2e2 !important;
+                box-shadow: inset 4px 0 0 var(--right-foot) !important;
+            }
+            .track-label .start-tag {
+                background: rgba(0, 0, 0, 0.15) !important;
+                color: black !important;
+            }
+            .annotation-pill {
+                background: #fcd34d !important;
+                color: black !important;
+                box-shadow: none !important;
+                border: 1px solid #b8860b !important;
+            }
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
         }
     </style>
 </head>
@@ -257,24 +388,35 @@
     <h1>Choreography Footwork Timeline</h1>
 
     <div class="controls">
+        <button class="primary" onclick="addMeasure()">+ Measure</button>
+        <button id="remove-measure-btn" onclick="removeMeasure()">− Measure</button>
+        <span class="divider"></span>
+        <button onclick="exportFile()">Export</button>
+        <button onclick="triggerImport()">Import</button>
+        <button onclick="window.print()">Print</button>
+        <span class="spacer"></span>
         <button class="clear" onclick="clearGrid()">Clear Grid</button>
     </div>
 
     <div class="legend">
         <div class="legend-item">
             <div class="color-box" style="background-color: var(--left-foot);"></div>
-            <span>Weight (solid)</span>
+            <span>Weight</span>
         </div>
         <div class="legend-item">
             <div class="ring-box" style="border: 2.5px solid var(--left-foot);"></div>
-            <span>Tap (hollow ring — discrete touch, no weight)</span>
+            <span>Tap</span>
         </div>
         <div class="legend-item">
             <div class="slide-box" style="background-color: var(--left-foot);"></div>
-            <span>Slide / dragged step (no weight)</span>
+            <span>Slide / dragged step</span>
+        </div>
+        <div class="legend-item">
+            <div class="annotation-box"></div>
+            <span>Annotation (move / lyric / section)</span>
         </div>
         <div class="legend-item" style="opacity: 0.8;">
-            <span>Blue = left foot &nbsp;•&nbsp; Red = right foot</span>
+            <span>Blue = left &nbsp;•&nbsp; Red = right</span>
         </div>
     </div>
 
@@ -283,45 +425,40 @@
     </div>
 
     <div class="instructions">
-        <strong>How to use:</strong><br>
-        • <strong>Click</strong> an empty cell to put weight on that foot (solid color).
-        Click again to convert it to a tap — a discrete touch with no weight (hollow ring).
-        Click a third time to clear it.<br>
-        • <strong>Click and drag</strong> across a row to mark a continuous motion like a rond de jambe or a slide. The cells you pass through become a horizontal bar (foot is moving through, no weight). Only the cell where you release stays solid — that's where the foot lands and takes weight.<br>
-        • Click any slide cell to clear it, or <strong>click and drag from a slide cell</strong> to wipe out the whole slide (every cell you touch is cleared).<br>
-        • <strong>Starting weight:</strong> click the <em>Left Foot</em> or <em>Right Foot</em> label on the left of a row to mark that foot as having weight at the start of the bar (a colored stripe and "start" badge appear). Click again to toggle off. Both feet can be marked simultaneously for a split-weight ready position.<br>
-        • <strong>Undo:</strong> press <code>⌘Z</code> (macOS) or <code>Ctrl+Z</code> to undo the last click, drag, label toggle, or Clear Grid.
+        <strong>Footwork:</strong> click an empty cell to set weight (solid). Click again for a tap (hollow ring). Click a third time to clear. Click and drag across a row to mark a slide / rond de jambe — the trail is hollow, only the cell where you release is solid weight (the landing). Click or drag from a slide cell to erase it.<br>
+        <strong>Annotations:</strong> click and drag across the <em>Annotations</em> row to add a label for a move, lyric, song section, etc. Click an existing annotation to edit it; clear the text and confirm to delete.<br>
+        <strong>Starting weight:</strong> click <em>Left Foot</em> or <em>Right Foot</em> to mark which foot has weight before count 1. Both can be marked for split weight.<br>
+        <strong>Measures:</strong> <code>+ Measure</code> adds another 8-beat bar; <code>− Measure</code> removes the last one.<br>
+        <strong>Save / load:</strong> <code>Export</code> downloads a JSON file of the current state; <code>Import</code> loads one back. <code>Print</code> opens the print dialog (use it to save as PDF too).<br>
+        <strong>Undo:</strong> <kbd>⌘Z</kbd> (macOS) or <kbd>Ctrl+Z</kbd>. Every click, drag, annotation, label toggle, measure change, import, or Clear Grid is one undo step.
     </div>
 </div>
 
+<input type="file" id="import-input" accept="application/json,.json" hidden onchange="handleImportSelection(this)">
+
 <script>
-    const BEATS = 8;
-    // Swing 8ths: each beat is split into the down-beat and the off-beat 'n'.
-    // The 'n' is played with a swung feel — closer to a triplet 'a' than a straight '&'.
-    const SUBDIVISIONS = 2;
-    const TOTAL_TICKS = BEATS * SUBDIVISIONS;
-    const TRACKS = ['left', 'right'];
+    // ===================== Config =====================
+    const BEATS_PER_MEASURE = 8;
+    const SUBDIVISIONS      = 2;            // swing 8ths: 1, n
+    const TRACKS            = ['left', 'right'];
 
-    // Each tick on each foot is null | 'weight' | 'tap' | 'slide'
-    //   weight: solid block — foot is bearing weight at that tick
-    //   tap:    hollow ring — discrete touch, no weight
-    //   slide:  horizontal bar — part of a dragged continuous motion, no weight
+    // ===================== State ======================
+    let numMeasures = 1;
+    let nextAnnotationId = 1;
+
     const cellState = {
-        left:  new Array(TOTAL_TICKS).fill(null),
-        right: new Array(TOTAL_TICKS).fill(null),
+        left:  new Array(measureTicks()).fill(null),
+        right: new Array(measureTicks()).fill(null),
     };
-
-    // Whether each foot has weight on it at the start of the bar (before tick 0).
     const startWeight = { left: false, right: false };
+    const annotations = []; // [{ id, startTick, endTick, text }]
 
     const grid = document.getElementById('grid');
 
-    // Mouse interaction state
-    let pressStart = null;        // {track, tick} of the cell mousedown started on
-    let preClickState = null;     // state of the start cell before press
-    let dragTip = null;           // {track, tick} of the current weighted tip while dragging
-    let isDragging = false;       // becomes true on the first mouseenter to a different cell
+    function ticksPerMeasure() { return BEATS_PER_MEASURE * SUBDIVISIONS; }
+    function measureTicks()    { return numMeasures * ticksPerMeasure(); }
 
+    // ===================== Cell helpers ===============
     function getCell(track, tick) {
         return grid.querySelector(`.cell[data-track="${track}"][data-tick="${tick}"]`);
     }
@@ -329,14 +466,15 @@
     function applyState(track, tick, state) {
         cellState[track][tick] = state;
         const cell = getCell(track, tick);
+        if (!cell) return;
         cell.classList.remove(
             'weight-left', 'weight-right',
-            'tap-left', 'tap-right',
-            'slide-left', 'slide-right'
+            'tap-left',    'tap-right',
+            'slide-left',  'slide-right'
         );
         if (state === 'weight')     cell.classList.add('weight-' + track);
-        else if (state === 'tap')   cell.classList.add('tap-' + track);
-        else if (state === 'slide') cell.classList.add('slide-' + track);
+        else if (state === 'tap')   cell.classList.add('tap-'    + track);
+        else if (state === 'slide') cell.classList.add('slide-'  + track);
     }
 
     function setStartWeight(track, value) {
@@ -350,45 +488,62 @@
         setStartWeight(track, !startWeight[track]);
     }
 
-    // ---- Undo (one snapshot per user gesture) ----
+    function nextClickState(current) {
+        if (current === null)     return 'weight';
+        if (current === 'weight') return 'tap';
+        return null; // tap or slide -> empty
+    }
+
+    // ===================== Undo =======================
     const undoStack = [];
-    const MAX_UNDO = 200;
+    const MAX_UNDO  = 200;
 
     function snapshotState() {
         return {
+            numMeasures,
             left:  cellState.left.slice(),
             right: cellState.right.slice(),
             startLeft:  startWeight.left,
             startRight: startWeight.right,
+            annotations: annotations.map(a => ({ ...a })),
         };
     }
 
     function statesEqual(a, b) {
-        if (a.startLeft  !== b.startLeft)  return false;
-        if (a.startRight !== b.startRight) return false;
-        for (let i = 0; i < TOTAL_TICKS; i++) {
+        if (a.numMeasures !== b.numMeasures) return false;
+        if (a.startLeft   !== b.startLeft)   return false;
+        if (a.startRight  !== b.startRight)  return false;
+        if (a.left.length !== b.left.length) return false;
+        for (let i = 0; i < a.left.length; i++) {
             if (a.left[i]  !== b.left[i])  return false;
             if (a.right[i] !== b.right[i]) return false;
+        }
+        if (a.annotations.length !== b.annotations.length) return false;
+        for (let i = 0; i < a.annotations.length; i++) {
+            const x = a.annotations[i], y = b.annotations[i];
+            if (x.id !== y.id || x.startTick !== y.startTick
+                || x.endTick !== y.endTick || x.text !== y.text) return false;
         }
         return true;
     }
 
     function pushUndo() {
         const snap = snapshotState();
-        const top = undoStack[undoStack.length - 1];
+        const top  = undoStack[undoStack.length - 1];
         if (top && statesEqual(top, snap)) return;
         undoStack.push(snap);
         if (undoStack.length > MAX_UNDO) undoStack.shift();
     }
 
-    function restoreState(snapshot) {
-        TRACKS.forEach(track => {
-            for (let i = 0; i < TOTAL_TICKS; i++) {
-                applyState(track, i, snapshot[track][i]);
-            }
-        });
-        setStartWeight('left',  snapshot.startLeft);
-        setStartWeight('right', snapshot.startRight);
+    function restoreState(snap) {
+        numMeasures        = snap.numMeasures;
+        cellState.left     = snap.left.slice();
+        cellState.right    = snap.right.slice();
+        startWeight.left   = snap.startLeft;
+        startWeight.right  = snap.startRight;
+        annotations.length = 0;
+        snap.annotations.forEach(a => annotations.push({ ...a }));
+        rebuildGrid();
     }
 
     function undo() {
@@ -396,32 +551,29 @@
         restoreState(undoStack.pop());
     }
 
-    // Click cycle: empty -> weight -> tap -> empty.
-    // 'slide' is only produced by dragging; clicking a slide cell clears it.
-    function nextClickState(current) {
-        if (current === null)     return 'weight';
-        if (current === 'weight') return 'tap';
-        return null; // tap or slide -> empty
-    }
+    // ===================== Cell drag/click ============
+    // One gesture: mousedown stores intent; mouseup either cycles the cell
+    // (pure click) or finalizes whatever the drag built. A drag that starts
+    // on a 'slide' cell becomes an erase-drag.
+    let pressStart    = null;
+    let preClickState = null;
+    let dragTip       = null;
+    let isDragging    = false;
 
     function onCellMouseDown(e, track, tick) {
         e.preventDefault();
         pushUndo();
-        pressStart = { track, tick };
+        pressStart    = { track, tick };
         preClickState = cellState[track][tick];
-        dragTip = null;
-        isDragging = false;
+        dragTip       = null;
+        isDragging    = false;
     }
 
     function onCellMouseEnter(track, tick) {
         if (!pressStart) return;
-        // Only drag along a single foot row.
-        if (pressStart.track !== track) return;
-        // Still hovering the original cell (haven't moved).
+        if (pressStart.track !== track) return;          // only drag along one foot row
         if (!isDragging && tick === pressStart.tick) return;
 
-        // A drag that started on a slide cell is an erase-drag: every cell
-        // it touches is cleared. Lets you wipe a slide by dragging across it.
         const eraseMode = preClickState === 'slide';
 
         if (!isDragging) {
@@ -429,7 +581,6 @@
             if (eraseMode) {
                 applyState(pressStart.track, pressStart.tick, null);
             } else {
-                // Start cell becomes part of the slide (foot moving, no weight).
                 applyState(pressStart.track, pressStart.tick, 'slide');
                 dragTip = { track: pressStart.track, tick: pressStart.tick };
             }
@@ -441,113 +592,365 @@
         }
 
         if (dragTip.track === track && dragTip.tick === tick) return;
-
-        // Demote the previous tip from weight back into the slide trail,
-        // and promote the newly entered cell to the weighted tip.
         applyState(dragTip.track, dragTip.tick, 'slide');
         applyState(track, tick, 'weight');
         dragTip = { track, tick };
     }
 
-    function onMouseUp() {
+    function onCellMouseUp() {
         if (pressStart && !isDragging) {
-            // Pure click — cycle the start cell.
             applyState(pressStart.track, pressStart.tick, nextClickState(preClickState));
         }
-        pressStart = null;
-        preClickState = null;
-        dragTip = null;
-        isDragging = false;
+        pressStart = null; preClickState = null; dragTip = null; isDragging = false;
     }
 
-    function buildGrid() {
+    // ===================== Annotations ================
+    let annPressStart = null;   // first tick on annotation row mousedown
+    let annDragEnd    = null;
+    let annIsActive   = false;  // true while between mousedown and mouseup
+
+    function clearAnnPreviews() {
+        grid.querySelectorAll('.annotation-trigger.annotation-preview')
+            .forEach(c => c.classList.remove('annotation-preview'));
+    }
+
+    function paintAnnPreview(start, end) {
+        clearAnnPreviews();
+        const lo = Math.min(start, end), hi = Math.max(start, end);
+        for (let i = lo; i <= hi; i++) {
+            const c = grid.querySelector(`.annotation-trigger[data-tick="${i}"]`);
+            if (c) c.classList.add('annotation-preview');
+        }
+    }
+
+    function onAnnMouseDown(e, tick) {
+        e.preventDefault();
+        annPressStart = tick;
+        annDragEnd    = tick;
+        annIsActive   = true;
+        paintAnnPreview(tick, tick);
+    }
+
+    function onAnnMouseEnter(tick) {
+        if (!annIsActive) return;
+        annDragEnd = tick;
+        paintAnnPreview(annPressStart, annDragEnd);
+    }
+
+    function onAnnMouseUp() {
+        if (!annIsActive) return;
+        const lo = Math.min(annPressStart, annDragEnd);
+        const hi = Math.max(annPressStart, annDragEnd);
+        clearAnnPreviews();
+        annPressStart = null;
+        annDragEnd    = null;
+        annIsActive   = false;
+
+        const text = prompt('Annotation (move name, lyric, section, etc.):');
+        if (text && text.trim()) {
+            pushUndo();
+            annotations.push({
+                id: nextAnnotationId++,
+                startTick: lo,
+                endTick:   hi,
+                text:      text.trim(),
+            });
+            renderAnnotations();
+        }
+    }
+
+    function editAnnotation(id) {
+        const ann = annotations.find(a => a.id === id);
+        if (!ann) return;
+        const text = prompt('Edit annotation (clear and OK to delete):', ann.text);
+        if (text === null) return; // user pressed Cancel
+        pushUndo();
+        if (text.trim() === '') {
+            const idx = annotations.findIndex(a => a.id === id);
+            annotations.splice(idx, 1);
+        } else {
+            ann.text = text.trim();
+        }
+        renderAnnotations();
+    }
+
+    function renderAnnotations() {
+        grid.querySelectorAll('.annotation-pill').forEach(el => el.remove());
+        annotations.forEach(a => {
+            const pill = document.createElement('div');
+            pill.className     = 'annotation-pill';
+            pill.style.gridRow = '2';
+            pill.style.gridColumn = `${a.startTick + 2} / ${a.endTick + 3}`;
+            pill.textContent = a.text;
+            pill.title       = a.text + '  —  click to edit';
+            pill.addEventListener('mousedown', e => e.stopPropagation());
+            pill.addEventListener('click', e => {
+                e.stopPropagation();
+                editAnnotation(a.id);
+            });
+            grid.appendChild(pill);
+        });
+    }
+
+    // ===================== Build / rebuild grid =======
+    function rebuildGrid() {
+        const T = measureTicks();
+        grid.style.setProperty('--total-ticks', T);
         grid.innerHTML = '';
 
+        // --- Row 1: Counts header
         const corner = document.createElement('div');
-        corner.className = 'header-cell';
-        corner.innerText = 'Counts';
+        corner.className     = 'header-cell corner-label';
+        corner.textContent   = 'Counts';
+        corner.style.gridRow = '1';
+        corner.style.gridColumn = '1';
         grid.appendChild(corner);
 
-        for (let i = 0; i < TOTAL_TICKS; i++) {
-            const beatNum  = Math.floor(i / SUBDIVISIONS) + 1;
+        for (let i = 0; i < T; i++) {
             const subIndex = i % SUBDIVISIONS;
+            const beatNum  = Math.floor(i / SUBDIVISIONS) % BEATS_PER_MEASURE + 1;
 
-            const headerCell = document.createElement('div');
-            headerCell.className = 'header-cell';
+            const hc = document.createElement('div');
+            hc.className     = 'header-cell';
+            hc.style.gridRow = '1';
+            hc.style.gridColumn = (i + 2);
 
             if (subIndex === 0) {
-                headerCell.innerText = beatNum;
+                hc.textContent = beatNum;
             } else {
-                // The swung off-beat. Label is "n" with "(a swung)" below it
-                // to remind the reader that the 'n' is delayed toward the 'a'.
                 const main = document.createElement('span');
                 main.textContent = 'n';
                 const sub = document.createElement('span');
                 sub.className = 'sub-label';
                 sub.textContent = '(a swung)';
-                headerCell.appendChild(main);
-                headerCell.appendChild(sub);
+                hc.appendChild(main);
+                hc.appendChild(sub);
             }
-            // The last subdivision of every beat is a beat boundary.
-            if (subIndex === SUBDIVISIONS - 1) headerCell.classList.add('beat-line');
-
-            grid.appendChild(headerCell);
+            if (subIndex === SUBDIVISIONS - 1) hc.classList.add('beat-line');
+            if ((i + 1) % ticksPerMeasure() === 0 && i < T - 1) {
+                hc.classList.add('measure-line');
+            }
+            grid.appendChild(hc);
         }
 
-        TRACKS.forEach(track => {
+        // --- Row 2: Annotations
+        const annLabel = document.createElement('div');
+        annLabel.className     = 'annotation-label';
+        annLabel.style.gridRow = '2';
+        annLabel.style.gridColumn = '1';
+        annLabel.textContent   = 'Annotations';
+        annLabel.title         = 'Drag across this row to label a range (a move, a lyric, a section…).';
+        grid.appendChild(annLabel);
+
+        for (let i = 0; i < T; i++) {
+            const trig = document.createElement('div');
+            trig.className     = 'annotation-trigger';
+            trig.dataset.tick  = i;
+            trig.style.gridRow = '2';
+            trig.style.gridColumn = (i + 2);
+            const subIndex = i % SUBDIVISIONS;
+            if (subIndex === SUBDIVISIONS - 1) trig.classList.add('beat-line');
+            if ((i + 1) % ticksPerMeasure() === 0 && i < T - 1) {
+                trig.classList.add('measure-line');
+            }
+            trig.addEventListener('mousedown', e => onAnnMouseDown(e, i));
+            trig.addEventListener('mouseenter', () => onAnnMouseEnter(i));
+            grid.appendChild(trig);
+        }
+
+        // --- Rows 3 & 4: Foot rows
+        TRACKS.forEach((track, ti) => {
+            const rowNum = 3 + ti;
+
             const label = document.createElement('div');
-            label.className = `track-label track-${track}`;
-            label.title = 'Click to toggle whether this foot has weight at the start of the bar';
+            label.className     = `track-label track-${track}`;
+            label.title         = 'Click to toggle whether this foot has weight at the start of the bar';
+            label.style.gridRow = rowNum;
+            label.style.gridColumn = '1';
 
             const name = document.createElement('span');
-            name.className = 'foot-name';
+            name.className   = 'foot-name';
             name.textContent = track === 'left' ? 'Left Foot' : 'Right Foot';
-
             const tag = document.createElement('span');
-            tag.className = 'start-tag';
+            tag.className   = 'start-tag';
             tag.textContent = 'start';
 
             label.appendChild(name);
             label.appendChild(tag);
             label.addEventListener('click', () => toggleStartWeight(track));
             if (startWeight[track]) label.classList.add('starts-with-weight');
-
             grid.appendChild(label);
 
-            for (let i = 0; i < TOTAL_TICKS; i++) {
+            for (let i = 0; i < T; i++) {
                 const cell = document.createElement('div');
-                cell.className = 'cell';
+                cell.className     = 'cell';
                 cell.dataset.tick  = i;
                 cell.dataset.track = track;
-                if ((i + 1) % SUBDIVISIONS === 0) cell.classList.add('beat-line');
+                cell.style.gridRow = rowNum;
+                cell.style.gridColumn = (i + 2);
 
-                cell.addEventListener('mousedown', (e) => onCellMouseDown(e, track, i));
+                const subIndex = i % SUBDIVISIONS;
+                if (subIndex === SUBDIVISIONS - 1) cell.classList.add('beat-line');
+                if ((i + 1) % ticksPerMeasure() === 0 && i < T - 1) {
+                    cell.classList.add('measure-line');
+                }
+
+                cell.addEventListener('mousedown', e => onCellMouseDown(e, track, i));
                 cell.addEventListener('mouseenter', () => onCellMouseEnter(track, i));
 
                 grid.appendChild(cell);
+
+                const s = cellState[track][i];
+                if (s) applyState(track, i, s);
             }
         });
+
+        renderAnnotations();
+        updateButtonStates();
     }
 
-    window.addEventListener('mouseup', onMouseUp);
+    function updateButtonStates() {
+        document.getElementById('remove-measure-btn').disabled = numMeasures <= 1;
+    }
 
+    // ===================== Measures ===================
+    function addMeasure() {
+        pushUndo();
+        numMeasures++;
+        const extra = ticksPerMeasure();
+        cellState.left  = cellState.left.concat(new Array(extra).fill(null));
+        cellState.right = cellState.right.concat(new Array(extra).fill(null));
+        rebuildGrid();
+    }
+
+    function removeMeasure() {
+        if (numMeasures <= 1) return;
+        pushUndo();
+        numMeasures--;
+        const T = measureTicks();
+        cellState.left  = cellState.left.slice(0, T);
+        cellState.right = cellState.right.slice(0, T);
+        // Truncate annotations that extend into the removed range; drop those entirely outside.
+        for (let i = annotations.length - 1; i >= 0; i--) {
+            if (annotations[i].startTick >= T) {
+                annotations.splice(i, 1);
+            } else if (annotations[i].endTick >= T) {
+                annotations[i].endTick = T - 1;
+            }
+        }
+        rebuildGrid();
+    }
+
+    // ===================== Clear ======================
     function clearGrid() {
         pushUndo();
-        TRACKS.forEach(track => {
-            for (let i = 0; i < TOTAL_TICKS; i++) {
-                cellState[track][i] = null;
-                const cell = getCell(track, i);
-                cell.classList.remove(
-                    'weight-left', 'weight-right',
-                    'tap-left', 'tap-right',
-                    'slide-left', 'slide-right'
-                );
-            }
-            setStartWeight(track, false);
-        });
+        const T = measureTicks();
+        for (let i = 0; i < T; i++) {
+            cellState.left[i]  = null;
+            cellState.right[i] = null;
+        }
+        setStartWeight('left',  false);
+        setStartWeight('right', false);
+        annotations.length = 0;
+        rebuildGrid();
     }
 
+    // ===================== Import / Export ============
+    function exportFile() {
+        const data = {
+            version: 1,
+            beatsPerMeasure: BEATS_PER_MEASURE,
+            subdivisions:    SUBDIVISIONS,
+            numMeasures,
+            startWeight:     { ...startWeight },
+            cells: {
+                left:  cellState.left.slice(),
+                right: cellState.right.slice(),
+            },
+            annotations: annotations.map(a => ({ ...a })),
+        };
+        const json = JSON.stringify(data, null, 2);
+        const blob = new Blob([json], { type: 'application/json' });
+        const url  = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+        a.download = `feet-music-${stamp}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function triggerImport() {
+        document.getElementById('import-input').click();
+    }
+
+    function handleImportSelection(input) {
+        const file = input.files && input.files[0];
+        if (file) importFile(file);
+        input.value = ''; // allow re-importing the same file
+    }
+
+    function importFile(file) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            try {
+                const data = JSON.parse(e.target.result);
+                if (typeof data.numMeasures !== 'number' || data.numMeasures < 1) {
+                    throw new Error('Missing or invalid numMeasures.');
+                }
+                if (data.beatsPerMeasure !== BEATS_PER_MEASURE || data.subdivisions !== SUBDIVISIONS) {
+                    throw new Error('File uses a different beats/subdivisions configuration.');
+                }
+                if (!data.cells || !Array.isArray(data.cells.left) || !Array.isArray(data.cells.right)) {
+                    throw new Error('Missing cell data.');
+                }
+                const T = data.numMeasures * ticksPerMeasure();
+                if (data.cells.left.length !== T || data.cells.right.length !== T) {
+                    throw new Error('Cell array length does not match numMeasures.');
+                }
+                const validStates = new Set([null, 'weight', 'tap', 'slide']);
+                for (let i = 0; i < T; i++) {
+                    if (!validStates.has(data.cells.left[i]))  data.cells.left[i]  = null;
+                    if (!validStates.has(data.cells.right[i])) data.cells.right[i] = null;
+                }
+
+                const incomingAnns = (data.annotations || []).filter(a =>
+                    typeof a === 'object' && a !== null
+                    && typeof a.text === 'string'
+                    && Number.isInteger(a.startTick) && Number.isInteger(a.endTick)
+                    && a.startTick >= 0 && a.endTick < T && a.startTick <= a.endTick
+                ).map(a => ({
+                    id:        Number.isInteger(a.id) ? a.id : (nextAnnotationId++),
+                    startTick: a.startTick,
+                    endTick:   a.endTick,
+                    text:      a.text,
+                }));
+                incomingAnns.forEach(a => {
+                    if (a.id >= nextAnnotationId) nextAnnotationId = a.id + 1;
+                });
+
+                pushUndo();
+                restoreState({
+                    numMeasures: data.numMeasures,
+                    left:  data.cells.left.slice(),
+                    right: data.cells.right.slice(),
+                    startLeft:  !!(data.startWeight && data.startWeight.left),
+                    startRight: !!(data.startWeight && data.startWeight.right),
+                    annotations: incomingAnns,
+                });
+            } catch (err) {
+                alert('Could not import file: ' + err.message);
+            }
+        };
+        reader.onerror = () => alert('Could not read file.');
+        reader.readAsText(file);
+    }
+
+    // ===================== Keyboard ===================
     window.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
         const mod = e.metaKey || e.ctrlKey;
         if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
             e.preventDefault();
@@ -555,7 +958,14 @@
         }
     });
 
-    buildGrid();
+    // ===================== Mouseup dispatcher =========
+    window.addEventListener('mouseup', () => {
+        onCellMouseUp();
+        onAnnMouseUp();
+    });
+
+    // ===================== Init =======================
+    rebuildGrid();
 </script>
 
 </body>
