@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Choreography Footwork Timeline</title>
+    <title>FeetMusic</title>
     <style>
         :root {
             --bg-color: #1a1a1a;
@@ -40,8 +40,17 @@
 
         h1 {
             margin-top: 0;
-            font-size: 24px;
-            font-weight: 600;
+            font-size: 26px;
+            font-weight: 700;
+            letter-spacing: -0.01em;
+        }
+
+        h1 .subtitle {
+            font-size: 14px;
+            font-weight: 400;
+            color: #999;
+            letter-spacing: 0;
+            margin-left: 6px;
         }
 
         .controls {
@@ -385,7 +394,7 @@
 <body>
 
 <div class="container">
-    <h1>Choreography Footwork Timeline</h1>
+    <h1>FeetMusic <span class="subtitle">— choreography footwork timeline</span></h1>
 
     <div class="controls">
         <button class="primary" onclick="addMeasure()">+ Measure</button>
