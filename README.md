@@ -1,19 +1,31 @@
 # FeetMusic
 
-A lightweight, single-file web tool for notating footwork against a musical timeline. Built with dancers in mind — especially for charting West Coast Swing syncopations — but useful for any partner or solo dance form where you need to map weight changes to counts.
+A lightweight, dependency-free web tool for notating footwork against a musical timeline. Built with dancers in mind — especially for charting West Coast Swing syncopations — but useful for any partner or solo dance form where you need to map weight changes to counts.
 
 ## What it does
 
-`FeetMusic.html` renders an 8-beat (per measure) timeline in West Coast Swing's swing 8ths — counts of `1 n 2 n 3 n …` where `n` is the swung off-beat (a triplet-leaning `a`, not a straight `&`). It gives you:
+FeetMusic renders an 8-beat (per measure) timeline in West Coast Swing's swing 8ths — counts of `1 n 2 n 3 n …` where `n` is the swung off-beat (a triplet-leaning `a`, not a straight `&`). It gives you:
 
 - **Four foot rows** — Lead Left, Lead Right, Follow Left, Follow Right — where every tick can be marked as **weight**, **tap**, or part of a **slide / dragged step**. The Lead and Follow groups are visually separated by a thick divider so each dancer's pattern reads independently.
 - An **Annotations** row above the feet for free-form labels spanning a range of ticks — name moves, drop in lyrics, mark song sections.
 - A clickable starting-weight indicator on each of the four feet.
-- Variable-length charts: add more measures as the choreography grows.
+- Variable-length charts: add more measures as the choreography grows. New measures stack downward in their own blocks, like sheet music wrapping to a new line.
 - Import / export to a JSON file (with backwards-compatible loading of older single-dancer files), browser print (great for save-as-PDF).
 - One-key undo for every interaction.
 
 Open `FeetMusic.html` in any modern browser. No build step, no server, no dependencies.
+
+## Files
+
+The project is split into three deliberately isolated files:
+
+| File | Role |
+|---|---|
+| `FeetMusic.html` | Standalone entry point. Markup, plus a few inline `<style>` rules that only style the page chrome (body backdrop and centering). Loads the other two files. |
+| `feetmusic.css` | All widget styling. Every rule is scoped under the `.feetmusic-app` selector; CSS custom properties live on that container, not on `:root`. No `body`, `html`, or `*` rules. |
+| `feetmusic.js`  | All widget logic, wrapped in an IIFE. No globals are created. All DOM lookups go through the `.feetmusic-app` root; the ⌘Z / Ctrl-Z undo shortcut only fires while keyboard focus is inside the widget. |
+
+This split means the widget can be dropped into a larger site as a submodule without polluting global namespaces or hijacking the host page's styles or keystrokes — see [Embedding in another site](#embedding-in-another-site).
 
 ## Usage
 
@@ -106,6 +118,25 @@ Current schema (version 2):
 Each `cells.<role>-<side>` array has length `numMeasures * beatsPerMeasure * subdivisions`. Each entry is one of `null`, `"weight"`, `"tap"`, `"slide"`. Annotation `startTick` and `endTick` are inclusive, zero-based tick indices.
 
 **Backwards compatibility:** version-1 files (single dancer, with `cells.left` / `cells.right` and `startWeight.left` / `startWeight.right`) still load — their footwork is migrated onto the Lead rows, and the Follow rows come in empty.
+
+## Embedding in another site
+
+To drop the widget into a larger website:
+
+1. Copy `feetmusic.css` and `feetmusic.js` into your project (or pull them in via a build pipeline / CDN of your choice).
+2. Include them on the page where you want the chart:
+
+```html
+<link rel="stylesheet" href="/path/to/feetmusic.css">
+<div class="feetmusic-app">
+    <!-- copy the contents of <div class="feetmusic-app"> from FeetMusic.html -->
+</div>
+<script src="/path/to/feetmusic.js" defer></script>
+```
+
+The widget brings its own panel chrome (background, padding, max-width, font, color) so it can sit inside any host layout. It will not modify your `body`, `html`, or `:root`; it will not register globals on `window`; and the ⌘Z / Ctrl-Z undo handler only fires while keyboard focus is inside the `.feetmusic-app` container (the widget claims focus on click). The Print button still calls `window.print()`, which prints the whole page — that is the only widget action whose effect leaves the container.
+
+The static markup inside `.feetmusic-app` (controls bar, legend, instructions, hidden file input) is all the JS needs to bind to. Element IDs are all prefixed `fm-` to avoid colliding with host page IDs. If you want to host more than one chart on a single page, the current build supports one instance per page; multi-instance support would require dropping the IDs in favour of per-instance class lookups.
 
 ## Why
 

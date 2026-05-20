@@ -1,0 +1,474 @@
+/* =============================================================================
+   FeetMusic — embeddable widget styles.
+
+   Every rule is scoped under `.feetmusic-app` so dropping this file into a
+   larger site cannot leak styling to host markup. CSS custom properties live
+   on the container (not `:root`), nothing styles `body`, `html`, or `*`.
+
+   To embed: include this file, drop a `.feetmusic-app` container into your
+   page, and include feetmusic.js.
+============================================================================= */
+
+.feetmusic-app {
+    --bg-color:          #1a1a1a;
+    --panel-color:       #2d2d2d;
+    --grid-line:         #444444;
+    --beat-line:         #666666;
+    --measure-line:      #aaaaaa;
+    --text-color:        #ffffff;
+    --left-foot:         #3b82f6;
+    --right-foot:        #ef4444;
+    --annotation:        #f59e0b;
+    --annotation-hover:  #fbbf24;
+
+    /* The widget brings its own panel chrome so it looks self-contained when
+       embedded. Host page styling for body / html is left untouched. */
+    width: 100%;
+    max-width: 1200px;
+    padding: 20px;
+    background-color: var(--panel-color);
+    color: var(--text-color);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    border-radius: 8px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+    box-sizing: border-box;
+}
+
+/* tabindex is set by the JS so the widget can hold keyboard focus for ⌘Z. */
+.feetmusic-app:focus { outline: none; }
+
+.feetmusic-app h1 {
+    margin-top: 0;
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
+.feetmusic-app h1 .fm-subtitle {
+    font-size: 14px;
+    font-weight: 400;
+    color: #999;
+    letter-spacing: 0;
+    margin-left: 6px;
+}
+
+/* ---------- Controls bar ---------- */
+.feetmusic-app .fm-controls {
+    margin-bottom: 15px;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.feetmusic-app .fm-controls .fm-spacer  { flex: 1; }
+.feetmusic-app .fm-controls .fm-divider {
+    width: 1px;
+    height: 24px;
+    background: #555;
+    margin: 0 4px;
+}
+
+.feetmusic-app button {
+    background-color: #444;
+    color: white;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: 500;
+    font-size: 13px;
+    transition: background 0.15s, opacity 0.15s;
+}
+.feetmusic-app button:hover:not(:disabled) { background-color: #555; }
+.feetmusic-app button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+.feetmusic-app button.fm-primary       { background-color: #1d4ed8; }
+.feetmusic-app button.fm-primary:hover { background-color: #2563eb; }
+.feetmusic-app button.fm-danger        { background-color: #7f1d1d; }
+.feetmusic-app button.fm-danger:hover  { background-color: #991b1b; }
+
+/* ---------- Legend ---------- */
+.feetmusic-app .fm-legend {
+    display: flex;
+    gap: 18px;
+    margin-bottom: 12px;
+    font-size: 13px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+.feetmusic-app .fm-legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.feetmusic-app .fm-legend-item.fm-muted { opacity: 0.8; }
+.feetmusic-app .color-box {
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    background-color: var(--left-foot);
+}
+.feetmusic-app .ring-box {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    box-sizing: border-box;
+    background: transparent;
+    border: 2.5px solid var(--left-foot);
+}
+.feetmusic-app .slide-box {
+    width: 22px;
+    height: 6px;
+    border-radius: 1px;
+    background-color: var(--left-foot);
+}
+.feetmusic-app .annotation-box {
+    width: 22px;
+    height: 14px;
+    background: var(--annotation);
+    border-radius: 3px;
+}
+
+/* ---------- Timeline wrapper & measure blocks ---------- */
+.feetmusic-app .timeline-wrapper {
+    overflow-x: auto;
+    border: 1px solid var(--grid-line);
+    border-radius: 4px;
+    background-color: #1e1e1e;
+}
+
+.feetmusic-app .measure-block {
+    border-bottom: 1px solid var(--grid-line);
+}
+.feetmusic-app .measure-block:last-child {
+    border-bottom: none;
+}
+
+.feetmusic-app .measure-header {
+    font-size: 11px;
+    font-weight: 700;
+    color: #888;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    padding: 8px 10px 4px;
+    background-color: #1e1e1e;
+}
+
+.feetmusic-app .timeline-grid {
+    display: grid;
+    /* --ticks-per-measure is set from JS (= BEATS_PER_MEASURE * SUBDIVISIONS). */
+    grid-template-columns: 120px repeat(var(--ticks-per-measure, 16), minmax(36px, 1fr));
+    /* 6 rows: counts, annotations, lead-L, lead-R, follow-L, follow-R */
+    grid-template-rows: 38px 32px 50px 50px 50px 50px;
+    min-width: calc(120px + var(--ticks-per-measure, 16) * 36px);
+}
+
+/* ---------- Header / count cells ---------- */
+.feetmusic-app .header-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: bold;
+    line-height: 1.1;
+    background-color: #222;
+    border-right: 1px solid var(--grid-line);
+    border-bottom: 2px solid var(--beat-line);
+}
+.feetmusic-app .header-cell.corner-label {
+    font-size: 12px;
+    color: #999;
+}
+.feetmusic-app .header-cell .sub-label {
+    font-size: 9px;
+    font-weight: normal;
+    color: #888;
+    margin-top: 1px;
+}
+.feetmusic-app .header-cell.beat-line { border-right: 2px solid var(--beat-line); }
+
+/* ---------- Annotations ---------- */
+.feetmusic-app .annotation-label {
+    display: flex;
+    align-items: center;
+    padding: 0 8px 0 10px;
+    font-weight: 600;
+    font-size: 12px;
+    color: #aaa;
+    background-color: #222;
+    border-right: 2px solid var(--beat-line);
+    border-bottom: 1px solid var(--grid-line);
+    user-select: none;
+}
+
+.feetmusic-app .annotation-trigger {
+    background-color: #1f1f1f;
+    border-right: 1px dashed var(--grid-line);
+    border-bottom: 1px solid var(--grid-line);
+    cursor: crosshair;
+    user-select: none;
+    position: relative;
+}
+.feetmusic-app .annotation-trigger.beat-line { border-right: 2px solid var(--beat-line); }
+.feetmusic-app .annotation-trigger.annotation-preview { background-color: rgba(245, 158, 11, 0.3); }
+
+.feetmusic-app .annotation-pill {
+    margin: 3px 2px;
+    padding: 4px 8px;
+    background: var(--annotation);
+    color: #1a1a1a;
+    font-size: 12px;
+    font-weight: 700;
+    border-radius: 4px;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 3;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+    transition: background 0.15s;
+}
+.feetmusic-app .annotation-pill:hover { background: var(--annotation-hover); }
+
+/* ---------- Track labels (left column for each foot row) ---------- */
+.feetmusic-app .track-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 8px 0 10px;
+    gap: 8px;
+    font-weight: 600;
+    background-color: #222;
+    border-right: 2px solid var(--beat-line);
+    border-bottom: 1px solid var(--grid-line);
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 0.15s;
+}
+.feetmusic-app .track-label:hover { background-color: #2a2a2a; }
+
+.feetmusic-app .track-label .start-tag {
+    display: none;
+    font-size: 9px;
+    background: rgba(255, 255, 255, 0.18);
+    color: #fff;
+    padding: 2px 6px;
+    border-radius: 3px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    font-weight: 700;
+}
+.feetmusic-app .track-label.starts-with-weight .start-tag { display: inline-block; }
+
+/* Stripe and tint colored by side; left tracks blue, right tracks red. */
+.feetmusic-app .track-label.starts-with-weight.track-lead-left,
+.feetmusic-app .track-label.starts-with-weight.track-follow-left {
+    background: linear-gradient(90deg, rgba(59, 130, 246, 0.35), #222 75%);
+    box-shadow: inset 4px 0 0 var(--left-foot);
+}
+.feetmusic-app .track-label.starts-with-weight.track-lead-right,
+.feetmusic-app .track-label.starts-with-weight.track-follow-right {
+    background: linear-gradient(90deg, rgba(239, 68, 68, 0.35), #222 75%);
+    box-shadow: inset 4px 0 0 var(--right-foot);
+}
+
+/* Two-line foot label: small uppercase role over bold side. */
+.feetmusic-app .track-label .foot-name {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.1;
+    gap: 1px;
+}
+.feetmusic-app .track-label .foot-role {
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    color: #888;
+    font-weight: 600;
+}
+.feetmusic-app .track-label .foot-side {
+    font-size: 14px;
+    font-weight: 700;
+}
+
+/* Divider between the Lead group and the Follow group. */
+.feetmusic-app .cell.role-divider-bottom,
+.feetmusic-app .track-label.role-divider-bottom {
+    border-bottom: 3px solid var(--measure-line);
+}
+
+/* ---------- Hide-role view toggles (data-preserving, visual only) ---------- */
+.feetmusic-app .timeline-wrapper.hide-lead .timeline-grid {
+    grid-template-rows: 38px 32px 0 0 50px 50px;
+}
+.feetmusic-app .timeline-wrapper.hide-lead .track-lead-left,
+.feetmusic-app .timeline-wrapper.hide-lead .track-lead-right,
+.feetmusic-app .timeline-wrapper.hide-lead [data-track="lead-left"],
+.feetmusic-app .timeline-wrapper.hide-lead [data-track="lead-right"] {
+    display: none;
+}
+
+.feetmusic-app .timeline-wrapper.hide-follow .timeline-grid {
+    grid-template-rows: 38px 32px 50px 50px 0 0;
+}
+.feetmusic-app .timeline-wrapper.hide-follow .track-follow-left,
+.feetmusic-app .timeline-wrapper.hide-follow .track-follow-right,
+.feetmusic-app .timeline-wrapper.hide-follow [data-track="follow-left"],
+.feetmusic-app .timeline-wrapper.hide-follow [data-track="follow-right"] {
+    display: none;
+}
+.feetmusic-app .timeline-wrapper.hide-follow .role-divider-bottom {
+    border-bottom: 1px solid var(--grid-line);
+}
+
+/* ---------- Foot cells & state marks ---------- */
+.feetmusic-app .cell {
+    border-right: 1px dashed var(--grid-line);
+    border-bottom: 1px solid var(--grid-line);
+    position: relative;
+    user-select: none;
+    box-sizing: border-box;
+    cursor: pointer;
+}
+.feetmusic-app .cell.beat-line { border-right: 2px solid var(--beat-line); }
+
+/* Weighted: solid colored block */
+.feetmusic-app .cell.weight-left  { background-color: var(--left-foot);  }
+.feetmusic-app .cell.weight-right { background-color: var(--right-foot); }
+
+/* Tap: hollow ring — discrete touch, no weight */
+.feetmusic-app .cell.tap-left::after,
+.feetmusic-app .cell.tap-right::after {
+    content: '';
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    box-sizing: border-box;
+    border: 2.5px solid currentColor;
+    background: transparent;
+}
+.feetmusic-app .cell.tap-left  { color: var(--left-foot);  }
+.feetmusic-app .cell.tap-right { color: var(--right-foot); }
+
+/* Slide: horizontal bar — continuous motion, no weight */
+.feetmusic-app .cell.slide-left::after,
+.feetmusic-app .cell.slide-right::after {
+    content: '';
+    position: absolute;
+    top: 50%; left: 0; right: 0;
+    transform: translateY(-50%);
+    height: 6px;
+    background: currentColor;
+    z-index: 1;
+}
+.feetmusic-app .cell.slide-left  { color: var(--left-foot);  }
+.feetmusic-app .cell.slide-right { color: var(--right-foot); }
+
+/* ---------- Instructions ---------- */
+.feetmusic-app .fm-instructions {
+    margin-top: 20px;
+    font-size: 14px;
+    color: #aaa;
+    line-height: 1.6;
+}
+.feetmusic-app code,
+.feetmusic-app kbd {
+    background: #444;
+    border-radius: 3px;
+    padding: 1px 5px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+}
+
+/* ---------- Print ----------
+   Scoped to widget elements only; host page print styling is left alone. */
+@media print {
+    .feetmusic-app {
+        background: white !important;
+        color: black !important;
+        box-shadow: none !important;
+        padding: 10px !important;
+        max-width: none !important;
+    }
+    .feetmusic-app h1 { color: black !important; font-size: 18px; margin-bottom: 10px; }
+    .feetmusic-app .fm-controls,
+    .feetmusic-app .fm-instructions { display: none !important; }
+    .feetmusic-app .fm-legend { color: black !important; font-size: 11px; gap: 12px; }
+    .feetmusic-app .timeline-wrapper {
+        overflow: visible !important;
+        border: 1px solid #888 !important;
+    }
+    .feetmusic-app .timeline-grid {
+        min-width: 0 !important;
+        width: 100% !important;
+        grid-template-columns: 80px repeat(var(--ticks-per-measure, 16), 1fr) !important;
+        grid-template-rows: 30px 26px 34px 34px 34px 34px !important;
+    }
+    .feetmusic-app .measure-block {
+        page-break-inside: avoid;
+        break-inside: avoid;
+        margin-bottom: 8px;
+    }
+    .feetmusic-app .measure-header {
+        background: white !important;
+        color: black !important;
+    }
+    .feetmusic-app .timeline-wrapper.hide-lead .timeline-grid {
+        grid-template-rows: 30px 26px 0 0 34px 34px !important;
+    }
+    .feetmusic-app .timeline-wrapper.hide-follow .timeline-grid {
+        grid-template-rows: 30px 26px 34px 34px 0 0 !important;
+    }
+    .feetmusic-app .timeline-wrapper.hide-follow .role-divider-bottom {
+        border-bottom: 1px solid #888 !important;
+    }
+    .feetmusic-app .header-cell,
+    .feetmusic-app .track-label,
+    .feetmusic-app .annotation-label {
+        background: #f0f0f0 !important;
+        color: black !important;
+    }
+    .feetmusic-app .header-cell .sub-label { color: #555 !important; }
+    .feetmusic-app .cell,
+    .feetmusic-app .annotation-trigger {
+        background: white !important;
+        border-color: #888 !important;
+    }
+    .feetmusic-app .cell.weight-left  { background-color: var(--left-foot)  !important; }
+    .feetmusic-app .cell.weight-right { background-color: var(--right-foot) !important; }
+    .feetmusic-app .track-label.starts-with-weight.track-lead-left,
+    .feetmusic-app .track-label.starts-with-weight.track-follow-left {
+        background: #dbeafe !important;
+        box-shadow: inset 4px 0 0 var(--left-foot) !important;
+    }
+    .feetmusic-app .track-label.starts-with-weight.track-lead-right,
+    .feetmusic-app .track-label.starts-with-weight.track-follow-right {
+        background: #fee2e2 !important;
+        box-shadow: inset 4px 0 0 var(--right-foot) !important;
+    }
+    .feetmusic-app .track-label .foot-role { color: #555 !important; }
+    .feetmusic-app .track-label .start-tag {
+        background: rgba(0, 0, 0, 0.15) !important;
+        color: black !important;
+    }
+    .feetmusic-app .annotation-pill {
+        background: #fcd34d !important;
+        color: black !important;
+        box-shadow: none !important;
+        border: 1px solid #b8860b !important;
+    }
+    .feetmusic-app,
+    .feetmusic-app * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+}
