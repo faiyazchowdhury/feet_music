@@ -140,15 +140,33 @@
             overflow-x: auto;
             border: 1px solid var(--grid-line);
             border-radius: 4px;
+            background-color: #1e1e1e;
+        }
+
+        .measure-block {
+            border-bottom: 1px solid var(--grid-line);
+        }
+        .measure-block:last-child {
+            border-bottom: none;
+        }
+
+        .measure-header {
+            font-size: 11px;
+            font-weight: 700;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            padding: 8px 10px 4px;
+            background-color: #1e1e1e;
         }
 
         .timeline-grid {
             display: grid;
-            /* --total-ticks is set from JS based on numMeasures. */
-            grid-template-columns: 120px repeat(var(--total-ticks, 16), minmax(36px, 1fr));
+            /* --ticks-per-measure is set from JS (= BEATS_PER_MEASURE * SUBDIVISIONS). */
+            grid-template-columns: 120px repeat(var(--ticks-per-measure, 16), minmax(36px, 1fr));
             /* 6 rows: counts, annotations, lead-L, lead-R, follow-L, follow-R */
             grid-template-rows: 38px 32px 50px 50px 50px 50px;
-            min-width: calc(120px + var(--total-ticks, 16) * 36px);
+            min-width: calc(120px + var(--ticks-per-measure, 16) * 36px);
         }
 
         .header-cell {
@@ -293,30 +311,31 @@
         }
 
         /* Hide-role view toggles. Collapse the matching rows to zero height
-           and remove the lead/follow elements entirely from layout.
+           and remove the lead/follow elements entirely from layout. The class
+           lives on the wrapper so a single toggle covers every measure block.
            These don't change cellState — the data is preserved while hidden. */
-        .timeline-grid.hide-lead {
+        .timeline-wrapper.hide-lead .timeline-grid {
             grid-template-rows: 38px 32px 0 0 50px 50px;
         }
-        .timeline-grid.hide-lead .track-lead-left,
-        .timeline-grid.hide-lead .track-lead-right,
-        .timeline-grid.hide-lead [data-track="lead-left"],
-        .timeline-grid.hide-lead [data-track="lead-right"] {
+        .timeline-wrapper.hide-lead .track-lead-left,
+        .timeline-wrapper.hide-lead .track-lead-right,
+        .timeline-wrapper.hide-lead [data-track="lead-left"],
+        .timeline-wrapper.hide-lead [data-track="lead-right"] {
             display: none;
         }
 
-        .timeline-grid.hide-follow {
+        .timeline-wrapper.hide-follow .timeline-grid {
             grid-template-rows: 38px 32px 50px 50px 0 0;
         }
-        .timeline-grid.hide-follow .track-follow-left,
-        .timeline-grid.hide-follow .track-follow-right,
-        .timeline-grid.hide-follow [data-track="follow-left"],
-        .timeline-grid.hide-follow [data-track="follow-right"] {
+        .timeline-wrapper.hide-follow .track-follow-left,
+        .timeline-wrapper.hide-follow .track-follow-right,
+        .timeline-wrapper.hide-follow [data-track="follow-left"],
+        .timeline-wrapper.hide-follow [data-track="follow-right"] {
             display: none;
         }
         /* When the Follow group is hidden, the divider under the lead-right
            row no longer separates two groups — soften it to a normal border. */
-        .timeline-grid.hide-follow .role-divider-bottom {
+        .timeline-wrapper.hide-follow .role-divider-bottom {
             border-bottom: 1px solid var(--grid-line);
         }
 
@@ -329,13 +348,6 @@
             cursor: pointer;
         }
         .cell.beat-line { border-right: 2px solid var(--beat-line); }
-
-        /* Measure boundaries: a thick line at the end of each measure. */
-        .cell.measure-line,
-        .annotation-trigger.measure-line,
-        .header-cell.measure-line {
-            border-right: 3px solid var(--measure-line);
-        }
 
         /* Weighted: solid colored block */
         .cell.weight-left  { background-color: var(--left-foot);  }
@@ -409,16 +421,25 @@
                 /* Fit page width; ignore screen min-width and min cell width. */
                 min-width: 0 !important;
                 width: 100% !important;
-                grid-template-columns: 80px repeat(var(--total-ticks, 16), 1fr) !important;
+                grid-template-columns: 80px repeat(var(--ticks-per-measure, 16), 1fr) !important;
                 grid-template-rows: 30px 26px 34px 34px 34px 34px !important;
             }
-            .timeline-grid.hide-lead {
+            .measure-block {
+                page-break-inside: avoid;
+                break-inside: avoid;
+                margin-bottom: 8px;
+            }
+            .measure-header {
+                background: white !important;
+                color: black !important;
+            }
+            .timeline-wrapper.hide-lead .timeline-grid {
                 grid-template-rows: 30px 26px 0 0 34px 34px !important;
             }
-            .timeline-grid.hide-follow {
+            .timeline-wrapper.hide-follow .timeline-grid {
                 grid-template-rows: 30px 26px 34px 34px 0 0 !important;
             }
-            .timeline-grid.hide-follow .role-divider-bottom {
+            .timeline-wrapper.hide-follow .role-divider-bottom {
                 border-bottom: 1px solid #888 !important;
             }
             .header-cell, .track-label, .annotation-label {
@@ -504,16 +525,14 @@
         </div>
     </div>
 
-    <div class="timeline-wrapper">
-        <div id="grid" class="timeline-grid"></div>
-    </div>
+    <div id="timeline-root" class="timeline-wrapper"></div>
 
     <div class="instructions">
-        <strong>Footwork:</strong> click an empty cell to set weight (solid). Click again for a tap (hollow ring). Click a third time to clear. Click and drag across a row to mark a slide / rond de jambe — the trail is hollow, only the cell where you release is solid weight (the landing). Click or drag from a slide cell to erase it.<br>
+        <strong>Footwork:</strong> click an empty cell to set weight (solid). Click again for a tap (hollow ring). Click a third time to clear. Click and drag across a row to mark a slide / rond de jambe — the trail is hollow, only the cell where you release is solid weight (the landing). If you drag past the end of the measure (or release the mouse off the row entirely), the last cell stays as a slide instead — the foot is still moving, it hasn't landed yet. Click or drag from a slide cell to erase it.<br>
         <strong>Annotations:</strong> click and drag across the <em>Annotations</em> row to add a label for a move, lyric, song section, etc. Click an existing annotation to edit it; clear the text and confirm to delete.<br>
         <strong>Lead &amp; Follow:</strong> the top two rows are the lead's feet, the bottom two are the follow's. A thicker horizontal line separates the two dancers. Use <code>Hide Lead</code> / <code>Hide Follow</code> to focus on a single dancer — the hidden data is preserved (and still exports and prints if you toggle it back on).<br>
         <strong>Starting weight:</strong> click any foot's row label (e.g. <em>Lead Right</em>) to mark that foot as having weight before count 1. Any combination of the four feet can be marked.<br>
-        <strong>Measures:</strong> <code>+ Measure</code> adds another 8-beat bar; <code>− Measure</code> removes the last one.<br>
+        <strong>Measures:</strong> <code>+ Measure</code> adds another 8-beat bar <em>below</em> the previous one; <code>− Measure</code> removes the last one. Each measure is its own block with its own counts header — like sheet music, the chart wraps downward instead of scrolling sideways.<br>
         <strong>Save / load:</strong> <code>Export</code> downloads a JSON file of the current state; <code>Import</code> loads one back. <code>Print</code> opens the print dialog (use it to save as PDF too).<br>
         <strong>Undo:</strong> <kbd>⌘Z</kbd> (macOS) or <kbd>Ctrl+Z</kbd>. Every click, drag, annotation, label toggle, measure change, import, or Clear Grid is one undo step.
     </div>
@@ -551,11 +570,13 @@
     });
     const annotations = []; // [{ id, startTick, endTick, text }]
 
-    const grid = document.getElementById('grid');
+    // The wrapper holds N .measure-block children. Each block has its own
+    // self-contained .timeline-grid; all DOM queries go through this root.
+    const root = document.getElementById('timeline-root');
 
     // ===================== Cell helpers ===============
     function getCell(track, tick) {
-        return grid.querySelector(`.cell[data-track="${track}"][data-tick="${tick}"]`);
+        return root.querySelector(`.cell[data-track="${track}"][data-tick="${tick}"]`);
     }
 
     function applyState(track, tick, state) {
@@ -575,7 +596,11 @@
 
     function setStartWeight(track, value) {
         startWeight[track] = value;
-        const label = grid.querySelector(`.track-label.track-${track}`);
+        // "Starting weight" is the foot's state before count 1 of the whole
+        // chart — show the indicator only on the first measure's label.
+        const firstGrid = root.querySelector('.timeline-grid[data-measure="0"]');
+        if (!firstGrid) return;
+        const label = firstGrid.querySelector(`.track-label.track-${track}`);
         if (label) label.classList.toggle('starts-with-weight', value);
     }
 
@@ -659,6 +684,12 @@
     let preClickState = null;
     let dragTip       = null;
     let isDragging    = false;
+    // True when the cursor has left the drag's row (e.g. dragged past the end
+    // of a measure, off the side of the grid, or onto a different foot row)
+    // and hasn't re-entered a same-row cell since. If still true at mouseup,
+    // we treat the gesture as "foot kept moving" — the dragTip stays a slide
+    // instead of being committed as the landing (weight).
+    let dragExitedRow = false;
 
     function onCellMouseDown(e, track, tick) {
         e.preventDefault();
@@ -667,6 +698,7 @@
         preClickState = cellState[track][tick];
         dragTip       = null;
         isDragging    = false;
+        dragExitedRow = false;
     }
 
     function onCellMouseEnter(track, tick) {
@@ -675,6 +707,8 @@
         if (!isDragging && tick === pressStart.tick) return;
 
         const eraseMode = preClickState === 'slide';
+        // Re-entering a same-row cell cancels any pending "exited" state.
+        dragExitedRow = false;
 
         if (!isDragging) {
             isDragging = true;
@@ -697,12 +731,35 @@
         dragTip = { track, tick };
     }
 
+    // Fires when the cursor leaves a cell mid-drag. If it's leaving the
+    // active drag row (to a gap between measures, off the right edge of the
+    // measure, onto a header, onto a different foot row, off the page, etc.)
+    // we flag the drag as "exited". The flag is cleared again the moment the
+    // cursor re-enters a cell on the same row.
+    function onCellMouseLeave(e, track) {
+        if (!isDragging || !pressStart || pressStart.track !== track) return;
+        const rt = e.relatedTarget;
+        const stayedInRow =
+            rt &&
+            rt.classList &&
+            rt.classList.contains('cell') &&
+            rt.dataset && rt.dataset.track === track;
+        if (!stayedInRow) dragExitedRow = true;
+    }
+
     function onCellMouseUp() {
         if (pressStart && !isDragging) {
             applyState(pressStart.track, pressStart.tick, nextClickState(preClickState));
+        } else if (isDragging && !eraseModeFromPre(preClickState) && dragTip && dragExitedRow) {
+            // Drag was released outside the row — the foot was still moving,
+            // so the final cell stays a slide instead of being forced to weight.
+            applyState(dragTip.track, dragTip.tick, 'slide');
         }
-        pressStart = null; preClickState = null; dragTip = null; isDragging = false;
+        pressStart = null; preClickState = null; dragTip = null;
+        isDragging = false; dragExitedRow = false;
     }
+
+    function eraseModeFromPre(pre) { return pre === 'slide'; }
 
     // ===================== Annotations ================
     let annPressStart = null;   // first tick on annotation row mousedown
@@ -710,7 +767,7 @@
     let annIsActive   = false;  // true while between mousedown and mouseup
 
     function clearAnnPreviews() {
-        grid.querySelectorAll('.annotation-trigger.annotation-preview')
+        root.querySelectorAll('.annotation-trigger.annotation-preview')
             .forEach(c => c.classList.remove('annotation-preview'));
     }
 
@@ -718,7 +775,7 @@
         clearAnnPreviews();
         const lo = Math.min(start, end), hi = Math.max(start, end);
         for (let i = lo; i <= hi; i++) {
-            const c = grid.querySelector(`.annotation-trigger[data-tick="${i}"]`);
+            const c = root.querySelector(`.annotation-trigger[data-tick="${i}"]`);
             if (c) c.classList.add('annotation-preview');
         }
     }
@@ -775,44 +832,89 @@
     }
 
     function renderAnnotations() {
-        grid.querySelectorAll('.annotation-pill').forEach(el => el.remove());
+        root.querySelectorAll('.annotation-pill').forEach(el => el.remove());
+        const TPM = ticksPerMeasure();
         annotations.forEach(a => {
-            const pill = document.createElement('div');
-            pill.className     = 'annotation-pill';
-            pill.style.gridRow = '2';
-            pill.style.gridColumn = `${a.startTick + 2} / ${a.endTick + 3}`;
-            pill.textContent = a.text;
-            pill.title       = a.text + '  —  click to edit';
-            pill.addEventListener('mousedown', e => e.stopPropagation());
-            pill.addEventListener('click', e => {
-                e.stopPropagation();
-                editAnnotation(a.id);
-            });
-            grid.appendChild(pill);
+            // For each measure the annotation overlaps, render a clipped copy.
+            // Cross-measure annotations show the same text in every measure
+            // they span — clicking any copy edits the single underlying record.
+            for (let m = 0; m < numMeasures; m++) {
+                const mStart = m * TPM;
+                const mEnd   = mStart + TPM - 1;
+                if (a.endTick < mStart || a.startTick > mEnd) continue;
+                const lo = Math.max(a.startTick, mStart) - mStart;
+                const hi = Math.min(a.endTick,   mEnd)   - mStart;
+                const grid = root.querySelector(`.timeline-grid[data-measure="${m}"]`);
+                if (!grid) continue;
+                const pill = document.createElement('div');
+                pill.className     = 'annotation-pill';
+                pill.style.gridRow = '2';
+                pill.style.gridColumn = `${lo + 2} / ${hi + 3}`;
+                pill.textContent = a.text;
+                pill.title       = a.text + '  —  click to edit';
+                pill.addEventListener('mousedown', e => e.stopPropagation());
+                pill.addEventListener('click', e => {
+                    e.stopPropagation();
+                    editAnnotation(a.id);
+                });
+                grid.appendChild(pill);
+            }
         });
     }
 
     // ===================== Build / rebuild grid =======
+    // The chart is N measure blocks stacked vertically. Each block is its
+    // own 6-row CSS Grid (counts, annotations, lead-L, lead-R, follow-L,
+    // follow-R) covering ticksPerMeasure() columns. The underlying cellState
+    // stays a flat array — only rendering changes.
     function rebuildGrid() {
-        const T = measureTicks();
-        grid.style.setProperty('--total-ticks', T);
-        grid.innerHTML = '';
+        root.innerHTML = '';
+        for (let m = 0; m < numMeasures; m++) {
+            root.appendChild(buildMeasureBlock(m));
+        }
+        renderAnnotations();
+        updateButtonStates();
+    }
 
+    function buildMeasureBlock(measureIndex) {
+        const TPM       = ticksPerMeasure();
+        const startTick = measureIndex * TPM;
+        const isFirst   = measureIndex === 0;
+
+        const block = document.createElement('div');
+        block.className = 'measure-block';
+
+        const header = document.createElement('div');
+        header.className   = 'measure-header';
+        header.textContent = `Measure ${measureIndex + 1}`;
+        block.appendChild(header);
+
+        const grid = document.createElement('div');
+        grid.className          = 'timeline-grid';
+        grid.dataset.measure    = measureIndex;
+        grid.style.setProperty('--ticks-per-measure', TPM);
+        block.appendChild(grid);
+
+        buildMeasureRows(grid, startTick, TPM, isFirst);
+        return block;
+    }
+
+    function buildMeasureRows(grid, startTick, TPM, isFirstMeasure) {
         // --- Row 1: Counts header
         const corner = document.createElement('div');
-        corner.className     = 'header-cell corner-label';
-        corner.textContent   = 'Counts';
-        corner.style.gridRow = '1';
+        corner.className        = 'header-cell corner-label';
+        corner.textContent      = 'Counts';
+        corner.style.gridRow    = '1';
         corner.style.gridColumn = '1';
         grid.appendChild(corner);
 
-        for (let i = 0; i < T; i++) {
+        for (let i = 0; i < TPM; i++) {
             const subIndex = i % SUBDIVISIONS;
-            const beatNum  = Math.floor(i / SUBDIVISIONS) % BEATS_PER_MEASURE + 1;
+            const beatNum  = Math.floor(i / SUBDIVISIONS) + 1;
 
             const hc = document.createElement('div');
-            hc.className     = 'header-cell';
-            hc.style.gridRow = '1';
+            hc.className        = 'header-cell';
+            hc.style.gridRow    = '1';
             hc.style.gridColumn = (i + 2);
 
             if (subIndex === 0) {
@@ -821,40 +923,35 @@
                 const main = document.createElement('span');
                 main.textContent = 'n';
                 const sub = document.createElement('span');
-                sub.className = 'sub-label';
+                sub.className   = 'sub-label';
                 sub.textContent = '(a swung)';
                 hc.appendChild(main);
                 hc.appendChild(sub);
             }
             if (subIndex === SUBDIVISIONS - 1) hc.classList.add('beat-line');
-            if ((i + 1) % ticksPerMeasure() === 0 && i < T - 1) {
-                hc.classList.add('measure-line');
-            }
             grid.appendChild(hc);
         }
 
         // --- Row 2: Annotations
         const annLabel = document.createElement('div');
-        annLabel.className     = 'annotation-label';
-        annLabel.style.gridRow = '2';
+        annLabel.className        = 'annotation-label';
+        annLabel.style.gridRow    = '2';
         annLabel.style.gridColumn = '1';
-        annLabel.textContent   = 'Annotations';
-        annLabel.title         = 'Drag across this row to label a range (a move, a lyric, a section…).';
+        annLabel.textContent      = 'Annotations';
+        annLabel.title            = 'Drag across this row to label a range (a move, a lyric, a section…).';
         grid.appendChild(annLabel);
 
-        for (let i = 0; i < T; i++) {
+        for (let i = 0; i < TPM; i++) {
+            const globalTick = startTick + i;
             const trig = document.createElement('div');
-            trig.className     = 'annotation-trigger';
-            trig.dataset.tick  = i;
-            trig.style.gridRow = '2';
+            trig.className        = 'annotation-trigger';
+            trig.dataset.tick     = globalTick;
+            trig.style.gridRow    = '2';
             trig.style.gridColumn = (i + 2);
             const subIndex = i % SUBDIVISIONS;
             if (subIndex === SUBDIVISIONS - 1) trig.classList.add('beat-line');
-            if ((i + 1) % ticksPerMeasure() === 0 && i < T - 1) {
-                trig.classList.add('measure-line');
-            }
-            trig.addEventListener('mousedown', e => onAnnMouseDown(e, i));
-            trig.addEventListener('mouseenter', () => onAnnMouseEnter(i));
+            trig.addEventListener('mousedown', e => onAnnMouseDown(e, globalTick));
+            trig.addEventListener('mouseenter', () => onAnnMouseEnter(globalTick));
             grid.appendChild(trig);
         }
 
@@ -863,15 +960,13 @@
             const rowNum     = 3 + ti;
             const role       = roleOf(track);
             const side       = sideOf(track);
-            // The last row of the lead group gets a thicker bottom border to
-            // visually separate it from the follow group below.
             const isLastLead = track === 'lead-right';
 
             const label = document.createElement('div');
-            label.className     = `track-label track-${track}`;
+            label.className        = `track-label track-${track}`;
             if (isLastLead) label.classList.add('role-divider-bottom');
-            label.title         = 'Click to toggle whether this foot has weight at the start of the bar';
-            label.style.gridRow = rowNum;
+            label.title            = 'Click to toggle whether this foot has weight at the start of the bar';
+            label.style.gridRow    = rowNum;
             label.style.gridColumn = '1';
 
             const name = document.createElement('span');
@@ -892,36 +987,35 @@
             label.appendChild(name);
             label.appendChild(tag);
             label.addEventListener('click', () => toggleStartWeight(track));
-            if (startWeight[track]) label.classList.add('starts-with-weight');
+            // Only the first measure's label shows the START indicator,
+            // because "starting weight" describes the state before count 1
+            // of the whole chart. Any measure's label can still toggle it.
+            if (isFirstMeasure && startWeight[track]) label.classList.add('starts-with-weight');
             grid.appendChild(label);
 
-            for (let i = 0; i < T; i++) {
+            for (let i = 0; i < TPM; i++) {
+                const globalTick = startTick + i;
                 const cell = document.createElement('div');
-                cell.className     = 'cell';
+                cell.className        = 'cell';
                 if (isLastLead) cell.classList.add('role-divider-bottom');
-                cell.dataset.tick  = i;
-                cell.dataset.track = track;
-                cell.style.gridRow = rowNum;
+                cell.dataset.tick     = globalTick;
+                cell.dataset.track    = track;
+                cell.style.gridRow    = rowNum;
                 cell.style.gridColumn = (i + 2);
 
                 const subIndex = i % SUBDIVISIONS;
                 if (subIndex === SUBDIVISIONS - 1) cell.classList.add('beat-line');
-                if ((i + 1) % ticksPerMeasure() === 0 && i < T - 1) {
-                    cell.classList.add('measure-line');
-                }
 
-                cell.addEventListener('mousedown', e => onCellMouseDown(e, track, i));
-                cell.addEventListener('mouseenter', () => onCellMouseEnter(track, i));
+                cell.addEventListener('mousedown',  e => onCellMouseDown(e, track, globalTick));
+                cell.addEventListener('mouseenter', () => onCellMouseEnter(track, globalTick));
+                cell.addEventListener('mouseleave', e => onCellMouseLeave(e, track));
 
                 grid.appendChild(cell);
 
-                const s = cellState[track][i];
-                if (s) applyState(track, i, s);
+                const s = cellState[track][globalTick];
+                if (s) applyState(track, globalTick, s);
             }
         });
-
-        renderAnnotations();
-        updateButtonStates();
     }
 
     function updateButtonStates() {
@@ -945,8 +1039,8 @@
     }
 
     function updateVisibility() {
-        grid.classList.toggle('hide-lead',   leadHidden);
-        grid.classList.toggle('hide-follow', followHidden);
+        root.classList.toggle('hide-lead',   leadHidden);
+        root.classList.toggle('hide-follow', followHidden);
 
         const lBtn = document.getElementById('hide-lead-btn');
         const fBtn = document.getElementById('hide-follow-btn');

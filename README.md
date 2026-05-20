@@ -25,12 +25,13 @@ Each dancer gets two rows. The top two belong to the **Lead**, the bottom two to
 - **Click again** to convert it to a tap — a discrete touch with no weight (hollow ring).
 - **Click a third time** to clear it.
 - **Click and drag across a row** to mark a continuous foot motion like a rond de jambe or a slide. Cells you pass through render as a connected horizontal bar (no weight); only the cell where you release stays solid — the landing.
+- **Drag past the end of the measure** (or release the mouse anywhere off the row — above it, below it, off the side, off the page) and the last cell stays a slide instead of being committed as a landing. The foot is still moving when the drag exits the row, so it hasn't landed yet. Re-enter the row before releasing if you do want a landing at the tip.
 - **Click a slide cell** to clear it, or **drag from a slide cell** to wipe a whole slide (every cell you touch is cleared).
 - Drags stay within a single row, so the lead's right foot can't accidentally paint into the follow's left foot, etc.
 
 ### Starting weight
 
-- **Click any foot's row label** (e.g. `Lead Right`) to mark that foot as having weight before count 1. A colored left stripe and a `START` badge appear on the active label. Any combination of the four feet can be marked simultaneously (split weight, ready positions, etc.); click again to toggle off.
+- **Click any foot's row label** (e.g. `Lead Right`) to mark that foot as having weight before count 1. A colored left stripe and a `START` badge appear on the active label — only on Measure 1's label, since "starting weight" describes the state before the very first count of the chart. Any combination of the four feet can be marked simultaneously (split weight, ready positions, etc.); click again to toggle off. The toggle works from any measure's label.
 
 ### Hide Lead / Hide Follow
 
@@ -44,8 +45,9 @@ Each dancer gets two rows. The top two belong to the **Lead**, the bottom two to
 
 ### Measures
 
-- **`+ Measure`** appends another 8-beat bar to the right. Counts restart at `1` and a thicker measure-line separates the bars.
+- **`+ Measure`** appends another 8-beat bar **below** the previous one. Each measure renders as its own self-contained block — its own counts header (`1 n 2 n 3 n …`), annotations row, and four foot rows — so the chart reads like sheet music wrapping downward rather than scrolling sideways.
 - **`− Measure`** removes the last bar. Annotations entirely in the removed range are dropped; annotations that span into the removed range are truncated.
+- Annotations that cross a measure boundary are clipped and rendered in each measure they touch, with the same text — editing or deleting any copy updates all of them.
 
 ### Save / load / print
 
@@ -65,8 +67,8 @@ Each dancer gets two rows. The top two belong to the **Lead**, the bottom two to
 | Hollow blue / red ring | A **tap** — discrete touch at that tick, no weight. |
 | Horizontal blue / red bar (connects across adjacent cells) | A **slide / dragged step** — the foot is moving through, no weight. Use for ronds de jambe, sweeps, slides. |
 | Yellow pill in the Annotations row | An **annotation** spanning a tick range — a move name, lyric, song section, etc. |
-| Colored left stripe + `START` on a foot label | That foot is **carrying weight before count 1**. |
-| Thicker vertical line every 8 beats | A **measure boundary**. |
+| Colored left stripe + `START` on a foot label (Measure 1 only) | That foot is **carrying weight before count 1**. |
+| A new `MEASURE N` header block | A **measure boundary** — each measure stacks vertically as its own grid. |
 | Blue | Left foot |
 | Red | Right foot |
 
