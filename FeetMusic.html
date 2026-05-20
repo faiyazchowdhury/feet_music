@@ -13,7 +13,6 @@
             --text-color: #ffffff;
             --left-foot: #3b82f6;
             --right-foot: #ef4444;
-            --landed-marker: #fde047;
         }
 
         body {
@@ -100,21 +99,10 @@
             background: transparent;
         }
 
-        .marker-box {
-            width: 4px;
-            height: 16px;
-            background: var(--landed-marker);
-            border-radius: 2px;
-        }
-
-        .status {
-            background: #1f2937;
-            border-left: 3px solid var(--landed-marker);
-            padding: 8px 12px;
-            margin-bottom: 12px;
-            font-size: 14px;
-            border-radius: 0 4px 4px 0;
-            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        .slide-box {
+            width: 22px;
+            height: 6px;
+            border-radius: 1px;
         }
 
         .timeline-wrapper {
@@ -125,7 +113,7 @@
 
         .timeline-grid {
             display: grid;
-            grid-template-columns: 100px repeat(32, 1fr);
+            grid-template-columns: 100px repeat(16, 1fr);
             min-width: 900px;
         }
 
@@ -144,15 +132,24 @@
         }
 
         .header-cell {
-            height: 30px;
+            height: 38px;
             display: flex;
+            flex-direction: column;
             align-items: center;
             justify-content: center;
-            font-size: 12px;
+            font-size: 13px;
             font-weight: bold;
+            line-height: 1.1;
             background-color: #222;
             border-right: 1px solid var(--grid-line);
             border-bottom: 2px solid var(--beat-line);
+        }
+
+        .header-cell .sub-label {
+            font-size: 9px;
+            font-weight: normal;
+            color: #888;
+            margin-top: 1px;
         }
 
         .header-cell.beat-line {
@@ -162,18 +159,53 @@
         .track-label {
             display: flex;
             align-items: center;
-            padding-left: 10px;
+            justify-content: space-between;
+            padding: 0 8px 0 10px;
+            gap: 8px;
             font-weight: 600;
             background-color: #222;
             border-right: 2px solid var(--beat-line);
             border-bottom: 1px solid var(--grid-line);
+            cursor: pointer;
+            user-select: none;
+            transition: background-color 0.15s;
+        }
+
+        .track-label:hover {
+            background-color: #2a2a2a;
+        }
+
+        .track-label .start-tag {
+            display: none;
+            font-size: 9px;
+            background: rgba(255, 255, 255, 0.18);
+            color: #fff;
+            padding: 2px 6px;
+            border-radius: 3px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-weight: 700;
+        }
+
+        .track-label.starts-with-weight .start-tag {
+            display: inline-block;
+        }
+
+        .track-label.starts-with-weight.track-left {
+            background: linear-gradient(90deg, rgba(59, 130, 246, 0.35), #222 75%);
+            box-shadow: inset 4px 0 0 var(--left-foot);
+        }
+
+        .track-label.starts-with-weight.track-right {
+            background: linear-gradient(90deg, rgba(239, 68, 68, 0.35), #222 75%);
+            box-shadow: inset 4px 0 0 var(--right-foot);
         }
 
         /* Weighted: solid colored block */
         .cell.weight-left  { background-color: var(--left-foot);  }
         .cell.weight-right { background-color: var(--right-foot); }
 
-        /* Tap: hollow ring at the cell center — foot is present, no weight */
+        /* Tap: hollow ring at the cell center — discrete touch, no weight */
         .cell.tap-left::after,
         .cell.tap-right::after {
             content: '';
@@ -190,25 +222,22 @@
         .cell.tap-left  { color: var(--left-foot);  }
         .cell.tap-right { color: var(--right-foot); }
 
-        /* "Foot just landed" marker: a bright bar on the leading edge of every landing */
-        .cell.landed::before {
+        /* Slide: horizontal bar across the cell — continuous motion, no weight.
+           Spans the full cell width so adjacent slide cells visually connect. */
+        .cell.slide-left::after,
+        .cell.slide-right::after {
             content: '';
             position: absolute;
-            top: 4px;
-            bottom: 4px;
+            top: 50%;
             left: 0;
-            width: 3px;
-            background: var(--landed-marker);
-            border-radius: 2px;
-            z-index: 2;
+            right: 0;
+            transform: translateY(-50%);
+            height: 6px;
+            background: currentColor;
+            z-index: 1;
         }
-
-        /* The single most-recent landing gets a stronger, glowing marker */
-        .cell.most-recent::before {
-            width: 4px;
-            background: #ffffff;
-            box-shadow: 0 0 8px 1px var(--landed-marker);
-        }
+        .cell.slide-left  { color: var(--left-foot);  }
+        .cell.slide-right { color: var(--right-foot); }
 
         .timeline-grid .cell:last-child {
             border-right: none;
@@ -234,23 +263,20 @@
     <div class="legend">
         <div class="legend-item">
             <div class="color-box" style="background-color: var(--left-foot);"></div>
-            <span>Left foot — weight</span>
-        </div>
-        <div class="legend-item">
-            <div class="color-box" style="background-color: var(--right-foot);"></div>
-            <span>Right foot — weight</span>
+            <span>Weight (solid)</span>
         </div>
         <div class="legend-item">
             <div class="ring-box" style="border: 2.5px solid var(--left-foot);"></div>
-            <span>Tap (no weight)</span>
+            <span>Tap (hollow ring — discrete touch, no weight)</span>
         </div>
         <div class="legend-item">
-            <div class="marker-box"></div>
-            <span>Foot just landed</span>
+            <div class="slide-box" style="background-color: var(--left-foot);"></div>
+            <span>Slide / dragged step (no weight)</span>
+        </div>
+        <div class="legend-item" style="opacity: 0.8;">
+            <span>Blue = left foot &nbsp;•&nbsp; Red = right foot</span>
         </div>
     </div>
-
-    <div class="status" id="status">No steps yet.</div>
 
     <div class="timeline-wrapper">
         <div id="grid" class="timeline-grid"></div>
@@ -259,28 +285,36 @@
     <div class="instructions">
         <strong>How to use:</strong><br>
         • <strong>Click</strong> an empty cell to put weight on that foot (solid color).
-        Click again to change it to a tap — foot is there but no weight (hollow ring).
+        Click again to convert it to a tap — a discrete touch with no weight (hollow ring).
         Click a third time to clear it.<br>
-        • <strong>Click and drag</strong> across a row to step into the final cell. The cells you pass through become taps (the foot is moving, no weight). Only the cell where you release stays solid — that's where the foot lands and takes weight.<br>
-        • A yellow bar on the left edge of a cell marks where a foot just landed. The most recent landing glows white.
+        • <strong>Click and drag</strong> across a row to mark a continuous motion like a rond de jambe or a slide. The cells you pass through become a horizontal bar (foot is moving through, no weight). Only the cell where you release stays solid — that's where the foot lands and takes weight.<br>
+        • Click any slide cell to clear it, or <strong>click and drag from a slide cell</strong> to wipe out the whole slide (every cell you touch is cleared).<br>
+        • <strong>Starting weight:</strong> click the <em>Left Foot</em> or <em>Right Foot</em> label on the left of a row to mark that foot as having weight at the start of the bar (a colored stripe and "start" badge appear). Click again to toggle off. Both feet can be marked simultaneously for a split-weight ready position.<br>
+        • <strong>Undo:</strong> press <code>⌘Z</code> (macOS) or <code>Ctrl+Z</code> to undo the last click, drag, label toggle, or Clear Grid.
     </div>
 </div>
 
 <script>
     const BEATS = 8;
-    const SUBDIVISIONS = 4; // 1, e, &, a
+    // Swing 8ths: each beat is split into the down-beat and the off-beat 'n'.
+    // The 'n' is played with a swung feel — closer to a triplet 'a' than a straight '&'.
+    const SUBDIVISIONS = 2;
     const TOTAL_TICKS = BEATS * SUBDIVISIONS;
-    const SUB_LABELS = ['', 'e', '&', 'a'];
     const TRACKS = ['left', 'right'];
 
-    // Each tick on each foot is null | 'weight' | 'tap'
+    // Each tick on each foot is null | 'weight' | 'tap' | 'slide'
+    //   weight: solid block — foot is bearing weight at that tick
+    //   tap:    hollow ring — discrete touch, no weight
+    //   slide:  horizontal bar — part of a dragged continuous motion, no weight
     const cellState = {
         left:  new Array(TOTAL_TICKS).fill(null),
         right: new Array(TOTAL_TICKS).fill(null),
     };
 
+    // Whether each foot has weight on it at the start of the bar (before tick 0).
+    const startWeight = { left: false, right: false };
+
     const grid = document.getElementById('grid');
-    const statusEl = document.getElementById('status');
 
     // Mouse interaction state
     let pressStart = null;        // {track, tick} of the cell mousedown started on
@@ -295,58 +329,84 @@
     function applyState(track, tick, state) {
         cellState[track][tick] = state;
         const cell = getCell(track, tick);
-        cell.classList.remove('weight-left', 'weight-right', 'tap-left', 'tap-right');
-        if (state === 'weight') cell.classList.add('weight-' + track);
-        else if (state === 'tap') cell.classList.add('tap-' + track);
+        cell.classList.remove(
+            'weight-left', 'weight-right',
+            'tap-left', 'tap-right',
+            'slide-left', 'slide-right'
+        );
+        if (state === 'weight')     cell.classList.add('weight-' + track);
+        else if (state === 'tap')   cell.classList.add('tap-' + track);
+        else if (state === 'slide') cell.classList.add('slide-' + track);
     }
 
-    // Click cycle: empty -> weight -> tap -> empty
+    function setStartWeight(track, value) {
+        startWeight[track] = value;
+        const label = grid.querySelector(`.track-label.track-${track}`);
+        if (label) label.classList.toggle('starts-with-weight', value);
+    }
+
+    function toggleStartWeight(track) {
+        pushUndo();
+        setStartWeight(track, !startWeight[track]);
+    }
+
+    // ---- Undo (one snapshot per user gesture) ----
+    const undoStack = [];
+    const MAX_UNDO = 200;
+
+    function snapshotState() {
+        return {
+            left:  cellState.left.slice(),
+            right: cellState.right.slice(),
+            startLeft:  startWeight.left,
+            startRight: startWeight.right,
+        };
+    }
+
+    function statesEqual(a, b) {
+        if (a.startLeft  !== b.startLeft)  return false;
+        if (a.startRight !== b.startRight) return false;
+        for (let i = 0; i < TOTAL_TICKS; i++) {
+            if (a.left[i]  !== b.left[i])  return false;
+            if (a.right[i] !== b.right[i]) return false;
+        }
+        return true;
+    }
+
+    function pushUndo() {
+        const snap = snapshotState();
+        const top = undoStack[undoStack.length - 1];
+        if (top && statesEqual(top, snap)) return;
+        undoStack.push(snap);
+        if (undoStack.length > MAX_UNDO) undoStack.shift();
+    }
+
+    function restoreState(snapshot) {
+        TRACKS.forEach(track => {
+            for (let i = 0; i < TOTAL_TICKS; i++) {
+                applyState(track, i, snapshot[track][i]);
+            }
+        });
+        setStartWeight('left',  snapshot.startLeft);
+        setStartWeight('right', snapshot.startRight);
+    }
+
+    function undo() {
+        if (undoStack.length === 0) return;
+        restoreState(undoStack.pop());
+    }
+
+    // Click cycle: empty -> weight -> tap -> empty.
+    // 'slide' is only produced by dragging; clicking a slide cell clears it.
     function nextClickState(current) {
         if (current === null)     return 'weight';
         if (current === 'weight') return 'tap';
-        return null; // tap -> empty
-    }
-
-    function tickLabel(tick) {
-        const beat = Math.floor(tick / SUBDIVISIONS) + 1;
-        const sub  = tick % SUBDIVISIONS;
-        const subLabel = sub === 0 ? '' : (sub === 2 ? '&' : SUB_LABELS[sub]);
-        return `${beat}${subLabel}`;
-    }
-
-    // Recompute "foot just landed" markers and the most-recent-landing highlight.
-    // A landing happens at any tap, or at the first cell of a weighted run.
-    function refreshMarkers() {
-        let mostRecent = { tick: -1, track: null };
-
-        TRACKS.forEach(track => {
-            for (let i = 0; i < TOTAL_TICKS; i++) {
-                const cell = getCell(track, i);
-                cell.classList.remove('landed', 'most-recent');
-                const cur = cellState[track][i];
-                if (cur === null) continue;
-                const prev = i > 0 ? cellState[track][i - 1] : null;
-                const isLanding = (cur === 'tap') || (cur === 'weight' && prev !== 'weight');
-                if (isLanding) {
-                    cell.classList.add('landed');
-                    if (i > mostRecent.tick) mostRecent = { tick: i, track };
-                }
-            }
-        });
-
-        if (mostRecent.track) {
-            getCell(mostRecent.track, mostRecent.tick).classList.add('most-recent');
-            const footName = mostRecent.track === 'left' ? 'Left' : 'Right';
-            const kind = cellState[mostRecent.track][mostRecent.tick] === 'tap' ? 'tap' : 'with weight';
-            statusEl.textContent =
-                `Foot last landed: ${footName} on count ${tickLabel(mostRecent.tick)} (${kind})`;
-        } else {
-            statusEl.textContent = 'No steps yet.';
-        }
+        return null; // tap or slide -> empty
     }
 
     function onCellMouseDown(e, track, tick) {
         e.preventDefault();
+        pushUndo();
         pressStart = { track, tick };
         preClickState = cellState[track][tick];
         dragTip = null;
@@ -360,28 +420,39 @@
         // Still hovering the original cell (haven't moved).
         if (!isDragging && tick === pressStart.tick) return;
 
+        // A drag that started on a slide cell is an erase-drag: every cell
+        // it touches is cleared. Lets you wipe a slide by dragging across it.
+        const eraseMode = preClickState === 'slide';
+
         if (!isDragging) {
-            // First move off the start cell — promote to a drag.
-            // The start cell becomes a tap (foot was present, not the landing point).
             isDragging = true;
-            applyState(pressStart.track, pressStart.tick, 'tap');
-            dragTip = { track: pressStart.track, tick: pressStart.tick };
+            if (eraseMode) {
+                applyState(pressStart.track, pressStart.tick, null);
+            } else {
+                // Start cell becomes part of the slide (foot moving, no weight).
+                applyState(pressStart.track, pressStart.tick, 'slide');
+                dragTip = { track: pressStart.track, tick: pressStart.tick };
+            }
+        }
+
+        if (eraseMode) {
+            applyState(track, tick, null);
+            return;
         }
 
         if (dragTip.track === track && dragTip.tick === tick) return;
 
-        // Demote the previous tip to a tap, promote the new cell to the weight tip.
-        applyState(dragTip.track, dragTip.tick, 'tap');
+        // Demote the previous tip from weight back into the slide trail,
+        // and promote the newly entered cell to the weighted tip.
+        applyState(dragTip.track, dragTip.tick, 'slide');
         applyState(track, tick, 'weight');
         dragTip = { track, tick };
-        refreshMarkers();
     }
 
     function onMouseUp() {
         if (pressStart && !isDragging) {
             // Pure click — cycle the start cell.
             applyState(pressStart.track, pressStart.tick, nextClickState(preClickState));
-            refreshMarkers();
         }
         pressStart = null;
         preClickState = null;
@@ -406,13 +477,18 @@
 
             if (subIndex === 0) {
                 headerCell.innerText = beatNum;
-                headerCell.classList.add('beat-line');
-            } else if (subIndex === 2) {
-                headerCell.innerText = '&';
             } else {
-                headerCell.innerText = SUB_LABELS[subIndex];
-                headerCell.style.color = '#555';
+                // The swung off-beat. Label is "n" with "(a swung)" below it
+                // to remind the reader that the 'n' is delayed toward the 'a'.
+                const main = document.createElement('span');
+                main.textContent = 'n';
+                const sub = document.createElement('span');
+                sub.className = 'sub-label';
+                sub.textContent = '(a swung)';
+                headerCell.appendChild(main);
+                headerCell.appendChild(sub);
             }
+            // The last subdivision of every beat is a beat boundary.
             if (subIndex === SUBDIVISIONS - 1) headerCell.classList.add('beat-line');
 
             grid.appendChild(headerCell);
@@ -420,8 +496,22 @@
 
         TRACKS.forEach(track => {
             const label = document.createElement('div');
-            label.className = 'track-label';
-            label.innerText = track === 'left' ? 'Left Foot' : 'Right Foot';
+            label.className = `track-label track-${track}`;
+            label.title = 'Click to toggle whether this foot has weight at the start of the bar';
+
+            const name = document.createElement('span');
+            name.className = 'foot-name';
+            name.textContent = track === 'left' ? 'Left Foot' : 'Right Foot';
+
+            const tag = document.createElement('span');
+            tag.className = 'start-tag';
+            tag.textContent = 'start';
+
+            label.appendChild(name);
+            label.appendChild(tag);
+            label.addEventListener('click', () => toggleStartWeight(track));
+            if (startWeight[track]) label.classList.add('starts-with-weight');
+
             grid.appendChild(label);
 
             for (let i = 0; i < TOTAL_TICKS; i++) {
@@ -442,6 +532,7 @@
     window.addEventListener('mouseup', onMouseUp);
 
     function clearGrid() {
+        pushUndo();
         TRACKS.forEach(track => {
             for (let i = 0; i < TOTAL_TICKS; i++) {
                 cellState[track][i] = null;
@@ -449,15 +540,22 @@
                 cell.classList.remove(
                     'weight-left', 'weight-right',
                     'tap-left', 'tap-right',
-                    'landed', 'most-recent'
+                    'slide-left', 'slide-right'
                 );
             }
+            setStartWeight(track, false);
         });
-        refreshMarkers();
     }
 
+    window.addEventListener('keydown', (e) => {
+        const mod = e.metaKey || e.ctrlKey;
+        if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
+            e.preventDefault();
+            undo();
+        }
+    });
+
     buildGrid();
-    refreshMarkers();
 </script>
 
 </body>
