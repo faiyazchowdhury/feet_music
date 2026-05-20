@@ -13,7 +13,7 @@
             --text-color: #ffffff;
             --left-foot: #3b82f6;
             --right-foot: #ef4444;
-            --move-marker: #fde047;
+            --landed-marker: #fde047;
         }
 
         body {
@@ -50,10 +50,6 @@
             align-items: center;
         }
 
-        .controls .spacer {
-            flex: 1;
-        }
-
         button {
             background-color: #444;
             color: white;
@@ -62,9 +58,7 @@
             border-radius: 4px;
             cursor: pointer;
             font-weight: 500;
-            transition: background 0.2s, outline 0.1s;
-            outline: 2px solid transparent;
-            outline-offset: 1px;
+            transition: background 0.2s;
         }
 
         button:hover {
@@ -77,13 +71,6 @@
         button.clear:hover {
             background-color: #991b1b;
         }
-
-        .mode-btn.active {
-            outline-color: var(--move-marker);
-        }
-        #mode-weight.active { background-color: #1d4ed8; }
-        #mode-tap.active    { background-color: #15803d; }
-        #mode-erase.active  { background-color: #b91c1c; }
 
         .legend {
             display: flex;
@@ -116,13 +103,13 @@
         .marker-box {
             width: 4px;
             height: 16px;
-            background: var(--move-marker);
+            background: var(--landed-marker);
             border-radius: 2px;
         }
 
         .status {
             background: #1f2937;
-            border-left: 3px solid var(--move-marker);
+            border-left: 3px solid var(--landed-marker);
             padding: 8px 12px;
             margin-bottom: 12px;
             font-size: 14px;
@@ -149,6 +136,7 @@
             position: relative;
             user-select: none;
             box-sizing: border-box;
+            cursor: pointer;
         }
 
         .cell.beat-line {
@@ -185,7 +173,7 @@
         .cell.weight-left  { background-color: var(--left-foot);  }
         .cell.weight-right { background-color: var(--right-foot); }
 
-        /* Tap: hollow ring at the cell center (movement, no weight) */
+        /* Tap: hollow ring at the cell center — foot is present, no weight */
         .cell.tap-left::after,
         .cell.tap-right::after {
             content: '';
@@ -202,24 +190,24 @@
         .cell.tap-left  { color: var(--left-foot);  }
         .cell.tap-right { color: var(--right-foot); }
 
-        /* "Just moved" marker: a bright bar on the leading edge of every step */
-        .cell.step-start::before {
+        /* "Foot just landed" marker: a bright bar on the leading edge of every landing */
+        .cell.landed::before {
             content: '';
             position: absolute;
             top: 4px;
             bottom: 4px;
             left: 0;
             width: 3px;
-            background: var(--move-marker);
+            background: var(--landed-marker);
             border-radius: 2px;
             z-index: 2;
         }
 
-        /* The single most-recent step gets a stronger, glowing marker */
+        /* The single most-recent landing gets a stronger, glowing marker */
         .cell.most-recent::before {
             width: 4px;
             background: #ffffff;
-            box-shadow: 0 0 8px 1px var(--move-marker);
+            box-shadow: 0 0 8px 1px var(--landed-marker);
         }
 
         .timeline-grid .cell:last-child {
@@ -232,14 +220,6 @@
             color: #aaa;
             line-height: 1.6;
         }
-
-        kbd {
-            background: #444;
-            border-radius: 3px;
-            padding: 1px 6px;
-            font-size: 12px;
-            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-        }
     </style>
 </head>
 <body>
@@ -248,10 +228,6 @@
     <h1>Choreography Footwork Timeline</h1>
 
     <div class="controls">
-        <button id="mode-weight" class="mode-btn active" onclick="setMode('weight')">Weight (drag)</button>
-        <button id="mode-tap"    class="mode-btn"        onclick="setMode('tap')">Tap / Touch</button>
-        <button id="mode-erase"  class="mode-btn"        onclick="setMode('erase')">Erase</button>
-        <span class="spacer"></span>
         <button class="clear" onclick="clearGrid()">Clear Grid</button>
     </div>
 
@@ -270,7 +246,7 @@
         </div>
         <div class="legend-item">
             <div class="marker-box"></div>
-            <span>Foot just moved</span>
+            <span>Foot just landed</span>
         </div>
     </div>
 
@@ -282,11 +258,11 @@
 
     <div class="instructions">
         <strong>How to use:</strong><br>
-        • <kbd>Weight</kbd> mode: click and drag across a row to paint a continuous block where the foot bears weight (solid color).<br>
-        • <kbd>Tap</kbd> mode: click (or drag) to mark single ticks where the foot moves but takes no weight — a tap, touch, brush, or kick (hollow ring).<br>
-        • <kbd>Erase</kbd> mode: click and drag to clear cells.<br>
-        • A bright yellow bar marks the leading edge of every step — that's when the foot just moved. The most recent step glows white.<br>
-        • You can also click an existing block to remove it without switching to Erase.
+        • <strong>Click</strong> an empty cell to put weight on that foot (solid color).
+        Click again to change it to a tap — foot is there but no weight (hollow ring).
+        Click a third time to clear it.<br>
+        • <strong>Click and drag</strong> across a row to step into the final cell. The cells you pass through become taps (the foot is moving, no weight). Only the cell where you release stays solid — that's where the foot lands and takes weight.<br>
+        • A yellow bar on the left edge of a cell marks where a foot just landed. The most recent landing glows white.
     </div>
 </div>
 
@@ -306,16 +282,11 @@
     const grid = document.getElementById('grid');
     const statusEl = document.getElementById('status');
 
-    let mode = 'weight';
-    let isDrawing = false;
-    let drawValue = null;   // null = erase, 'weight', or 'tap'
-    let drawTrack = null;
-
-    function setMode(newMode) {
-        mode = newMode;
-        document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
-        document.getElementById('mode-' + newMode).classList.add('active');
-    }
+    // Mouse interaction state
+    let pressStart = null;        // {track, tick} of the cell mousedown started on
+    let preClickState = null;     // state of the start cell before press
+    let dragTip = null;           // {track, tick} of the current weighted tip while dragging
+    let isDragging = false;       // becomes true on the first mouseenter to a different cell
 
     function getCell(track, tick) {
         return grid.querySelector(`.cell[data-track="${track}"][data-tick="${tick}"]`);
@@ -329,21 +300,35 @@
         else if (state === 'tap') cell.classList.add('tap-' + track);
     }
 
-    // Recompute "foot just moved" markers and the most-recent-step highlight.
-    // A step starts at any tap, or at the first cell of a weighted run.
+    // Click cycle: empty -> weight -> tap -> empty
+    function nextClickState(current) {
+        if (current === null)     return 'weight';
+        if (current === 'weight') return 'tap';
+        return null; // tap -> empty
+    }
+
+    function tickLabel(tick) {
+        const beat = Math.floor(tick / SUBDIVISIONS) + 1;
+        const sub  = tick % SUBDIVISIONS;
+        const subLabel = sub === 0 ? '' : (sub === 2 ? '&' : SUB_LABELS[sub]);
+        return `${beat}${subLabel}`;
+    }
+
+    // Recompute "foot just landed" markers and the most-recent-landing highlight.
+    // A landing happens at any tap, or at the first cell of a weighted run.
     function refreshMarkers() {
         let mostRecent = { tick: -1, track: null };
 
         TRACKS.forEach(track => {
             for (let i = 0; i < TOTAL_TICKS; i++) {
                 const cell = getCell(track, i);
-                cell.classList.remove('step-start', 'most-recent');
+                cell.classList.remove('landed', 'most-recent');
                 const cur = cellState[track][i];
                 if (cur === null) continue;
                 const prev = i > 0 ? cellState[track][i - 1] : null;
-                const isStart = (cur === 'tap') || (cur === 'weight' && prev !== 'weight');
-                if (isStart) {
-                    cell.classList.add('step-start');
+                const isLanding = (cur === 'tap') || (cur === 'weight' && prev !== 'weight');
+                if (isLanding) {
+                    cell.classList.add('landed');
                     if (i > mostRecent.tick) mostRecent = { tick: i, track };
                 }
             }
@@ -351,21 +336,57 @@
 
         if (mostRecent.track) {
             getCell(mostRecent.track, mostRecent.tick).classList.add('most-recent');
-            const beat = Math.floor(mostRecent.tick / SUBDIVISIONS) + 1;
-            const sub  = mostRecent.tick % SUBDIVISIONS;
-            const subLabel = sub === 0 ? '' : (sub === 2 ? '&' : SUB_LABELS[sub]);
-            const kind = cellState[mostRecent.track][mostRecent.tick] === 'tap' ? 'tap' : 'step';
             const footName = mostRecent.track === 'left' ? 'Left' : 'Right';
-            statusEl.textContent = `Most recent move: ${footName} foot ${kind} on count ${beat}${subLabel}`;
+            const kind = cellState[mostRecent.track][mostRecent.tick] === 'tap' ? 'tap' : 'with weight';
+            statusEl.textContent =
+                `Foot last landed: ${footName} on count ${tickLabel(mostRecent.tick)} (${kind})`;
         } else {
             statusEl.textContent = 'No steps yet.';
         }
     }
 
-    function decideDrawValue(currentState) {
-        if (mode === 'erase') return null;
-        if (mode === 'tap')   return currentState === 'tap'    ? null : 'tap';
-        return currentState === 'weight' ? null : 'weight';
+    function onCellMouseDown(e, track, tick) {
+        e.preventDefault();
+        pressStart = { track, tick };
+        preClickState = cellState[track][tick];
+        dragTip = null;
+        isDragging = false;
+    }
+
+    function onCellMouseEnter(track, tick) {
+        if (!pressStart) return;
+        // Only drag along a single foot row.
+        if (pressStart.track !== track) return;
+        // Still hovering the original cell (haven't moved).
+        if (!isDragging && tick === pressStart.tick) return;
+
+        if (!isDragging) {
+            // First move off the start cell — promote to a drag.
+            // The start cell becomes a tap (foot was present, not the landing point).
+            isDragging = true;
+            applyState(pressStart.track, pressStart.tick, 'tap');
+            dragTip = { track: pressStart.track, tick: pressStart.tick };
+        }
+
+        if (dragTip.track === track && dragTip.tick === tick) return;
+
+        // Demote the previous tip to a tap, promote the new cell to the weight tip.
+        applyState(dragTip.track, dragTip.tick, 'tap');
+        applyState(track, tick, 'weight');
+        dragTip = { track, tick };
+        refreshMarkers();
+    }
+
+    function onMouseUp() {
+        if (pressStart && !isDragging) {
+            // Pure click — cycle the start cell.
+            applyState(pressStart.track, pressStart.tick, nextClickState(preClickState));
+            refreshMarkers();
+        }
+        pressStart = null;
+        preClickState = null;
+        dragTip = null;
+        isDragging = false;
     }
 
     function buildGrid() {
@@ -410,31 +431,15 @@
                 cell.dataset.track = track;
                 if ((i + 1) % SUBDIVISIONS === 0) cell.classList.add('beat-line');
 
-                cell.addEventListener('mousedown', (e) => {
-                    e.preventDefault();
-                    isDrawing  = true;
-                    drawTrack  = track;
-                    drawValue  = decideDrawValue(cellState[track][i]);
-                    applyState(track, i, drawValue);
-                    refreshMarkers();
-                });
-
-                cell.addEventListener('mouseenter', () => {
-                    if (!isDrawing || drawTrack !== track) return;
-                    applyState(track, i, drawValue);
-                    refreshMarkers();
-                });
+                cell.addEventListener('mousedown', (e) => onCellMouseDown(e, track, i));
+                cell.addEventListener('mouseenter', () => onCellMouseEnter(track, i));
 
                 grid.appendChild(cell);
             }
         });
     }
 
-    window.addEventListener('mouseup', () => {
-        isDrawing = false;
-        drawValue = null;
-        drawTrack = null;
-    });
+    window.addEventListener('mouseup', onMouseUp);
 
     function clearGrid() {
         TRACKS.forEach(track => {
@@ -444,7 +449,7 @@
                 cell.classList.remove(
                     'weight-left', 'weight-right',
                     'tap-left', 'tap-right',
-                    'step-start', 'most-recent'
+                    'landed', 'most-recent'
                 );
             }
         });
