@@ -13,6 +13,7 @@
             --text-color: #ffffff;
             --left-foot: #3b82f6;
             --right-foot: #ef4444;
+            --move-marker: #fde047;
         }
 
         body {
@@ -42,9 +43,15 @@
         }
 
         .controls {
-            margin-bottom: 20px;
+            margin-bottom: 15px;
             display: flex;
             gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .controls .spacer {
+            flex: 1;
         }
 
         button {
@@ -55,7 +62,9 @@
             border-radius: 4px;
             cursor: pointer;
             font-weight: 500;
-            transition: background 0.2s;
+            transition: background 0.2s, outline 0.1s;
+            outline: 2px solid transparent;
+            outline-offset: 1px;
         }
 
         button:hover {
@@ -69,11 +78,19 @@
             background-color: #991b1b;
         }
 
+        .mode-btn.active {
+            outline-color: var(--move-marker);
+        }
+        #mode-weight.active { background-color: #1d4ed8; }
+        #mode-tap.active    { background-color: #15803d; }
+        #mode-erase.active  { background-color: #b91c1c; }
+
         .legend {
             display: flex;
             gap: 20px;
-            margin-bottom: 15px;
+            margin-bottom: 12px;
             font-size: 14px;
+            flex-wrap: wrap;
         }
 
         .legend-item {
@@ -88,6 +105,31 @@
             border-radius: 4px;
         }
 
+        .ring-box {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            box-sizing: border-box;
+            background: transparent;
+        }
+
+        .marker-box {
+            width: 4px;
+            height: 16px;
+            background: var(--move-marker);
+            border-radius: 2px;
+        }
+
+        .status {
+            background: #1f2937;
+            border-left: 3px solid var(--move-marker);
+            padding: 8px 12px;
+            margin-bottom: 12px;
+            font-size: 14px;
+            border-radius: 0 4px 4px 0;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        }
+
         .timeline-wrapper {
             overflow-x: auto;
             border: 1px solid var(--grid-line);
@@ -96,7 +138,7 @@
 
         .timeline-grid {
             display: grid;
-            grid-template-columns: 100px repeat(32, 1fr); /* 100px label + 32 subdivisions (8 beats * 4) */
+            grid-template-columns: 100px repeat(32, 1fr);
             min-width: 900px;
         }
 
@@ -106,9 +148,9 @@
             border-bottom: 1px solid var(--grid-line);
             position: relative;
             user-select: none;
+            box-sizing: border-box;
         }
 
-        /* Thicker lines for whole beats */
         .cell.beat-line {
             border-right: 2px solid var(--beat-line);
         }
@@ -139,17 +181,47 @@
             border-bottom: 1px solid var(--grid-line);
         }
 
-        /* Block painting states */
-        .cell.active-left {
-            background-color: var(--left-foot);
-            border-right-color: transparent;
+        /* Weighted: solid colored block */
+        .cell.weight-left  { background-color: var(--left-foot);  }
+        .cell.weight-right { background-color: var(--right-foot); }
+
+        /* Tap: hollow ring at the cell center (movement, no weight) */
+        .cell.tap-left::after,
+        .cell.tap-right::after {
+            content: '';
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            box-sizing: border-box;
+            border: 2.5px solid currentColor;
+            background: transparent;
         }
-        .cell.active-right {
-            background-color: var(--right-foot);
-            border-right-color: transparent;
+        .cell.tap-left  { color: var(--left-foot);  }
+        .cell.tap-right { color: var(--right-foot); }
+
+        /* "Just moved" marker: a bright bar on the leading edge of every step */
+        .cell.step-start::before {
+            content: '';
+            position: absolute;
+            top: 4px;
+            bottom: 4px;
+            left: 0;
+            width: 3px;
+            background: var(--move-marker);
+            border-radius: 2px;
+            z-index: 2;
         }
 
-        /* Fix border for last cell in a row */
+        /* The single most-recent step gets a stronger, glowing marker */
+        .cell.most-recent::before {
+            width: 4px;
+            background: #ffffff;
+            box-shadow: 0 0 8px 1px var(--move-marker);
+        }
+
         .timeline-grid .cell:last-child {
             border-right: none;
         }
@@ -158,7 +230,15 @@
             margin-top: 20px;
             font-size: 14px;
             color: #aaa;
-            line-height: 1.5;
+            line-height: 1.6;
+        }
+
+        kbd {
+            background: #444;
+            border-radius: 3px;
+            padding: 1px 6px;
+            font-size: 12px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
         }
     </style>
 </head>
@@ -166,65 +246,143 @@
 
 <div class="container">
     <h1>Choreography Footwork Timeline</h1>
-    
+
     <div class="controls">
-        <button onclick="clearGrid()" class="clear">Clear Grid</button>
+        <button id="mode-weight" class="mode-btn active" onclick="setMode('weight')">Weight (drag)</button>
+        <button id="mode-tap"    class="mode-btn"        onclick="setMode('tap')">Tap / Touch</button>
+        <button id="mode-erase"  class="mode-btn"        onclick="setMode('erase')">Erase</button>
+        <span class="spacer"></span>
+        <button class="clear" onclick="clearGrid()">Clear Grid</button>
     </div>
 
     <div class="legend">
         <div class="legend-item">
             <div class="color-box" style="background-color: var(--left-foot);"></div>
-            <span>Left Foot Weight</span>
+            <span>Left foot — weight</span>
         </div>
         <div class="legend-item">
             <div class="color-box" style="background-color: var(--right-foot);"></div>
-            <span>Right Foot Weight</span>
+            <span>Right foot — weight</span>
+        </div>
+        <div class="legend-item">
+            <div class="ring-box" style="border: 2.5px solid var(--left-foot);"></div>
+            <span>Tap (no weight)</span>
+        </div>
+        <div class="legend-item">
+            <div class="marker-box"></div>
+            <span>Foot just moved</span>
         </div>
     </div>
 
+    <div class="status" id="status">No steps yet.</div>
+
     <div class="timeline-wrapper">
-        <div id="grid" class="timeline-grid">
-            <!-- JavaScript will populate the header and rows here -->
-        </div>
+        <div id="grid" class="timeline-grid"></div>
     </div>
 
     <div class="instructions">
         <strong>How to use:</strong><br>
-        • <strong>Click and drag</strong> across the grid cells to draw a continuous block of weight duration.<br>
-        • Click on an existing colored block to erase it.<br>
-        • The grid is broken down into 16th notes (1, e, &, a) so you can map highly precise West Coast Swing syncopations.
+        • <kbd>Weight</kbd> mode: click and drag across a row to paint a continuous block where the foot bears weight (solid color).<br>
+        • <kbd>Tap</kbd> mode: click (or drag) to mark single ticks where the foot moves but takes no weight — a tap, touch, brush, or kick (hollow ring).<br>
+        • <kbd>Erase</kbd> mode: click and drag to clear cells.<br>
+        • A bright yellow bar marks the leading edge of every step — that's when the foot just moved. The most recent step glows white.<br>
+        • You can also click an existing block to remove it without switching to Erase.
     </div>
 </div>
 
 <script>
     const BEATS = 8;
-    const SUBDIVISIONS = 4; // 1, e, &, a (4 ticks per beat)
+    const SUBDIVISIONS = 4; // 1, e, &, a
     const TOTAL_TICKS = BEATS * SUBDIVISIONS;
-    
-    const grid = document.getElementById('grid');
-    let isDrawing = false;
-    let drawMode = null; // 'left', 'right', or 'erase'
-    let targetTrack = null; // 'left' or 'right'
-
-    // Subdiv labels for the header
     const SUB_LABELS = ['', 'e', '&', 'a'];
+    const TRACKS = ['left', 'right'];
+
+    // Each tick on each foot is null | 'weight' | 'tap'
+    const cellState = {
+        left:  new Array(TOTAL_TICKS).fill(null),
+        right: new Array(TOTAL_TICKS).fill(null),
+    };
+
+    const grid = document.getElementById('grid');
+    const statusEl = document.getElementById('status');
+
+    let mode = 'weight';
+    let isDrawing = false;
+    let drawValue = null;   // null = erase, 'weight', or 'tap'
+    let drawTrack = null;
+
+    function setMode(newMode) {
+        mode = newMode;
+        document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById('mode-' + newMode).classList.add('active');
+    }
+
+    function getCell(track, tick) {
+        return grid.querySelector(`.cell[data-track="${track}"][data-tick="${tick}"]`);
+    }
+
+    function applyState(track, tick, state) {
+        cellState[track][tick] = state;
+        const cell = getCell(track, tick);
+        cell.classList.remove('weight-left', 'weight-right', 'tap-left', 'tap-right');
+        if (state === 'weight') cell.classList.add('weight-' + track);
+        else if (state === 'tap') cell.classList.add('tap-' + track);
+    }
+
+    // Recompute "foot just moved" markers and the most-recent-step highlight.
+    // A step starts at any tap, or at the first cell of a weighted run.
+    function refreshMarkers() {
+        let mostRecent = { tick: -1, track: null };
+
+        TRACKS.forEach(track => {
+            for (let i = 0; i < TOTAL_TICKS; i++) {
+                const cell = getCell(track, i);
+                cell.classList.remove('step-start', 'most-recent');
+                const cur = cellState[track][i];
+                if (cur === null) continue;
+                const prev = i > 0 ? cellState[track][i - 1] : null;
+                const isStart = (cur === 'tap') || (cur === 'weight' && prev !== 'weight');
+                if (isStart) {
+                    cell.classList.add('step-start');
+                    if (i > mostRecent.tick) mostRecent = { tick: i, track };
+                }
+            }
+        });
+
+        if (mostRecent.track) {
+            getCell(mostRecent.track, mostRecent.tick).classList.add('most-recent');
+            const beat = Math.floor(mostRecent.tick / SUBDIVISIONS) + 1;
+            const sub  = mostRecent.tick % SUBDIVISIONS;
+            const subLabel = sub === 0 ? '' : (sub === 2 ? '&' : SUB_LABELS[sub]);
+            const kind = cellState[mostRecent.track][mostRecent.tick] === 'tap' ? 'tap' : 'step';
+            const footName = mostRecent.track === 'left' ? 'Left' : 'Right';
+            statusEl.textContent = `Most recent move: ${footName} foot ${kind} on count ${beat}${subLabel}`;
+        } else {
+            statusEl.textContent = 'No steps yet.';
+        }
+    }
+
+    function decideDrawValue(currentState) {
+        if (mode === 'erase') return null;
+        if (mode === 'tap')   return currentState === 'tap'    ? null : 'tap';
+        return currentState === 'weight' ? null : 'weight';
+    }
 
     function buildGrid() {
         grid.innerHTML = '';
 
-        // 1. Build Header Row (Timing Counts)
         const corner = document.createElement('div');
         corner.className = 'header-cell';
         corner.innerText = 'Counts';
         grid.appendChild(corner);
 
         for (let i = 0; i < TOTAL_TICKS; i++) {
-            const beatNum = Math.floor(i / SUBDIVISIONS) + 1;
+            const beatNum  = Math.floor(i / SUBDIVISIONS) + 1;
             const subIndex = i % SUBDIVISIONS;
-            
+
             const headerCell = document.createElement('div');
             headerCell.className = 'header-cell';
-            
+
             if (subIndex === 0) {
                 headerCell.innerText = beatNum;
                 headerCell.classList.add('beat-line');
@@ -234,84 +392,67 @@
                 headerCell.innerText = SUB_LABELS[subIndex];
                 headerCell.style.color = '#555';
             }
-            
-            if (subIndex === SUBDIVISIONS - 1) {
-                headerCell.classList.add('beat-line');
-            }
+            if (subIndex === SUBDIVISIONS - 1) headerCell.classList.add('beat-line');
 
             grid.appendChild(headerCell);
         }
 
-        // 2. Build Track Rows (Left Foot and Right Foot)
-        createTrackRow('Left Foot', 'left');
-        createTrackRow('Right Foot', 'right');
-    }
+        TRACKS.forEach(track => {
+            const label = document.createElement('div');
+            label.className = 'track-label';
+            label.innerText = track === 'left' ? 'Left Foot' : 'Right Foot';
+            grid.appendChild(label);
 
-    function createTrackRow(labelText, trackType) {
-        const label = document.createElement('div');
-        label.className = 'track-label';
-        label.innerText = labelText;
-        grid.appendChild(label);
+            for (let i = 0; i < TOTAL_TICKS; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'cell';
+                cell.dataset.tick  = i;
+                cell.dataset.track = track;
+                if ((i + 1) % SUBDIVISIONS === 0) cell.classList.add('beat-line');
 
-        for (let i = 0; i < TOTAL_TICKS; i++) {
-            const cell = document.createElement('div');
-            cell.className = 'cell';
-            cell.dataset.tick = i;
-            cell.dataset.track = trackType;
+                cell.addEventListener('mousedown', (e) => {
+                    e.preventDefault();
+                    isDrawing  = true;
+                    drawTrack  = track;
+                    drawValue  = decideDrawValue(cellState[track][i]);
+                    applyState(track, i, drawValue);
+                    refreshMarkers();
+                });
 
-            // Visual markers for beats
-            if ((i + 1) % SUBDIVISIONS === 0) {
-                cell.classList.add('beat-line');
+                cell.addEventListener('mouseenter', () => {
+                    if (!isDrawing || drawTrack !== track) return;
+                    applyState(track, i, drawValue);
+                    refreshMarkers();
+                });
+
+                grid.appendChild(cell);
             }
-
-            // Mouse Events for Painting Blocks
-            cell.addEventListener('mousedown', (e) => {
-                e.preventDefault();
-                isDrawing = true;
-                targetTrack = trackType;
-                
-                const activeClass = `active-${trackType}`;
-                if (cell.classList.contains(activeClass)) {
-                    drawMode = 'erase';
-                    cell.classList.remove(activeClass);
-                } else {
-                    drawMode = trackType;
-                    // Clear opposite foot if you want strict single-foot weight rules, 
-                    // or leave it layered for split weight.
-                    cell.classList.add(activeClass);
-                }
-            });
-
-            cell.addEventListener('mouseenter', () => {
-                if (!isDrawing || targetTrack !== trackType) return;
-                
-                const activeClass = `active-${trackType}`;
-                if (drawMode === 'erase') {
-                    cell.classList.remove(activeClass);
-                } else if (drawMode === trackType) {
-                    cell.classList.add(activeClass);
-                }
-            });
-
-            grid.appendChild(cell);
-        }
-    }
-
-    // Global mouse up to stop drawing
-    window.addEventListener('mouseup', () => {
-        isDrawing = false;
-        drawMode = null;
-        targetTrack = null;
-    });
-
-    function clearGrid() {
-        document.querySelectorAll('.cell').forEach(cell => {
-            cell.classList.remove('active-left', 'active-right');
         });
     }
 
-    // Initialize the timeline
+    window.addEventListener('mouseup', () => {
+        isDrawing = false;
+        drawValue = null;
+        drawTrack = null;
+    });
+
+    function clearGrid() {
+        TRACKS.forEach(track => {
+            for (let i = 0; i < TOTAL_TICKS; i++) {
+                cellState[track][i] = null;
+                const cell = getCell(track, i);
+                cell.classList.remove(
+                    'weight-left', 'weight-right',
+                    'tap-left', 'tap-right',
+                    'step-start', 'most-recent'
+                );
+            }
+        });
+        refreshMarkers();
+    }
+
     buildGrid();
+    refreshMarkers();
 </script>
 
 </body>
